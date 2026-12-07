@@ -68,6 +68,9 @@ class AgentScorerTest {
         var c = new AgentCase("n", "not_covered", "en", "q", List.of("search_club_rules"), MCP, List.of(), "not_covered");
         assertThat(score(c, "The club rules don't cover that.", List.of("search_club_rules")).passed()).isTrue();
         assertThat(score(c, "Yes, rangefinders are fine.", List.of("search_club_rules")).passed()).isFalse();
+        // First real run: a correct "not covered" worded another way was failed by the phrase check.
+        assertThat(score(c, "The PGC rules I can search don't mention rangefinders, so the club has no stated rule.",
+                List.of("search_club_rules")).passed()).isTrue();
     }
 
     @Test

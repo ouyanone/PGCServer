@@ -15,7 +15,8 @@ public final class AgentScorer {
 
     /** The answer said the club rules don't cover it (English or Chinese). */
     static final Pattern NOT_COVERED = Pattern.compile(
-            "(don't|do not|doesn't|does not)\\s+cover|not covered|没有(相关)?(的)?规定|不涵盖|未涉及|没有涉及",
+            "(don't|do not|doesn't|does not)\\s+(cover|mention|say|address)|not covered|no (stated |specific )?rule"
+                    + "|没有(相关)?(的)?规定|没有提到|不涵盖|未涉及|没有涉及",
             Pattern.CASE_INSENSITIVE);
 
     /**
