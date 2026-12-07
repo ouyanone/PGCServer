@@ -24,6 +24,16 @@ import org.junit.jupiter.api.Test;
 class LiveAgentCheckTest {
 
     static final Path RESULTS = Path.of("eval-results", "live"); // gitignored: real member data
+    static final long PACE_SECONDS = Long.getLong("eval.paceSeconds", 35);
+
+    private static void pause() {
+        try {
+            Thread.sleep(PACE_SECONDS * 1000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
 
     @Test
     void liveCheck() {
@@ -32,7 +42,11 @@ class LiveAgentCheckTest {
         LiveChatClient client = new LiveChatClient("http://localhost:8080", session);
 
         List<AgentScorer.Scored> rows = new ArrayList<>();
-        for (AgentCase c : AgentCase.load("eval/live-questions.json")) {
+        List<AgentCase> cases = AgentCase.load("eval/live-questions.json");
+        for (AgentCase c : cases) {
+            if (c != cases.get(0)) {
+                pause(); // Voyage's free tier: about 3 searches a minute (first live run lost live-n to a 429)
+            }
             long t0 = System.nanoTime();
             LiveChatClient.Reply reply = client.ask(c.question());
             rows.add(LiveChatClient.score(c, reply, (System.nanoTime() - t0) / 1_000_000));
