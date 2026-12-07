@@ -1,0 +1,10 @@
+{
+ "tournaments": [
+  {
+   "tournamentId": 12,
+   "name": "Summer Cup",
+   "season": "2026",
+   "rounds": 1
+  }
+ ]
+}

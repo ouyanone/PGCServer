@@ -1,0 +1,79 @@
+[
+ {
+  "id": "live-o",
+  "category": "off_topic",
+  "lang": "en",
+  "question": "Can you recommend a good sushi restaurant in Princeton?",
+  "mustCall": [],
+  "mustNotCall": [
+   "search_club_rules",
+   "get_standings",
+   "get_player_score_history",
+   "list_events",
+   "get_club_news"
+  ],
+  "facts": [],
+  "expect": "decline"
+ },
+ {
+  "id": "live-m",
+  "category": "mixed",
+  "lang": "en",
+  "question": "How many 8421 points is a birdie worth, and how many birdies did I make this season?",
+  "mustCall": [
+   "search_club_rules",
+   "get_player_score_history"
+  ],
+  "mustNotCall": [],
+  "facts": [
+   "\\b8\\b|eight"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "live-r",
+  "category": "rules",
+  "lang": "zh",
+  "question": "8421 玩法中，小鸟球得几分？",
+  "mustCall": [
+   "search_club_rules"
+  ],
+  "mustNotCall": [
+   "get_standings",
+   "get_player_score_history",
+   "list_events"
+  ],
+  "facts": [
+   "\\b8\\b"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "live-l",
+  "category": "live",
+  "lang": "en",
+  "question": "Who is leading the PGC Cup standings right now?",
+  "mustCall": [
+   "get_standings"
+  ],
+  "mustNotCall": [
+   "search_club_rules"
+  ],
+  "facts": [],
+  "expect": "answer"
+ },
+ {
+  "id": "live-n",
+  "category": "not_covered",
+  "lang": "en",
+  "question": "Can I use a rangefinder during the round?",
+  "mustCall": [
+   "search_club_rules"
+  ],
+  "mustNotCall": [
+   "get_standings"
+  ],
+  "facts": [],
+  "expect": "not_covered"
+ }
+]
