@@ -55,6 +55,7 @@ public class SpringAiChatAssistant {
     private final QuestionLimits adminLimits;
     private final String mcpUrl;
     private final Clock clock;
+    private final ToolCallback rulesTool;
 
     public SpringAiChatAssistant(Supplier<ChatModel> models, ChatPricing pricing, String modelId, int maxToolCalls,
                                  String mcpUrl, Clock clock, Duration deadline) {
@@ -64,6 +65,16 @@ public class SpringAiChatAssistant {
 
     public SpringAiChatAssistant(Supplier<ChatModel> models, ChatPricing pricing, String modelId,
                                  QuestionLimits memberLimits, QuestionLimits adminLimits, String mcpUrl, Clock clock) {
+        this(models, pricing, modelId, memberLimits, adminLimits, mcpUrl, clock, null);
+    }
+
+    /**
+     * @param rulesTool the {@code search_club_rules} tool (RAG Stage 6), offered after the MCP tools; null when
+     *                  the rule-book search isn't configured, and then nothing changes
+     */
+    public SpringAiChatAssistant(Supplier<ChatModel> models, ChatPricing pricing, String modelId,
+                                 QuestionLimits memberLimits, QuestionLimits adminLimits, String mcpUrl, Clock clock,
+                                 ToolCallback rulesTool) {
         this.models = models;
         this.pricing = pricing;
         this.modelId = modelId;
@@ -71,6 +82,7 @@ public class SpringAiChatAssistant {
         this.adminLimits = adminLimits;
         this.mcpUrl = mcpUrl;
         this.clock = clock;
+        this.rulesTool = rulesTool;
     }
 
     /** As a {@link ChatRole#MEMBER}. */
@@ -92,11 +104,16 @@ public class SpringAiChatAssistant {
         Instant giveUpAt = clock.instant().plus(limits.deadline());
 
         try (McpToolsSession session = McpToolsSession.open(mcpUrl, accessToken)) {
-            ToolCallingChatOptions options = ToolCallingChatOptions.builder()
+            List<ToolCallback> offered = new ArrayList<>(session.toolCallbacks(() -> checkDeadline(giveUpAt, limits))
+                    .stream()
                     // A member's model never hears of the admin_ tools.
-                    .toolCallbacks(session.toolCallbacks(() -> checkDeadline(giveUpAt, limits)).stream()
-                            .filter(cb -> role.mayUse(cb.getToolDefinition().name()))
-                            .toList())
+                    .filter(cb -> role.mayUse(cb.getToolDefinition().name()))
+                    .toList());
+            if (rulesTool != null) {
+                offered.add(new DeadlineChecked(rulesTool, () -> checkDeadline(giveUpAt, limits)));
+            }
+            ToolCallingChatOptions options = ToolCallingChatOptions.builder()
+                    .toolCallbacks(offered)
                     .internalToolExecutionEnabled(false)
                     .build();
             ToolCallingManager tools = DefaultToolCallingManager.builder()
@@ -105,7 +122,7 @@ public class SpringAiChatAssistant {
                     .toolCallbackResolver(NotOffered::new)
                     .build();
 
-            Prompt prompt = new Prompt(messages(question, me, history, today, role), options);
+            Prompt prompt = new Prompt(messages(question, me, history, today, role, rulesTool != null), options);
             List<String> done = new ArrayList<>();
             try {
                 return loop(model, prompt, options, tools, session, usage, role, limits, giveUpAt, done);
@@ -198,9 +215,10 @@ public class SpringAiChatAssistant {
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
     private static List<Message> messages(String question, Optional<PlayerRef> me,
-                                          List<ChatExchangeDto> history, LocalDate today, ChatRole role) {
+                                          List<ChatExchangeDto> history, LocalDate today, ChatRole role,
+                                          boolean rulesTool) {
         List<Message> messages = new ArrayList<>();
-        messages.add(new SystemMessage(ChatPrompt.system(me, today, role)));
+        messages.add(new SystemMessage(ChatPrompt.system(me, today, role, rulesTool)));
         for (ChatExchangeDto past : history) {
             messages.add(new UserMessage(past.question()));
             messages.add(new AssistantMessage(past.answer()));
@@ -262,6 +280,20 @@ public class SpringAiChatAssistant {
     private void checkDeadline(Instant giveUpAt, QuestionLimits limits) {
         if (!clock.instant().isBefore(giveUpAt)) {
             throw new ModelUnavailableException("question deadline of " + limits.deadline().toSeconds() + " s passed");
+        }
+    }
+
+    /** A local tool with the question's deadline checked before each call, as the MCP tools have. */
+    private record DeadlineChecked(ToolCallback delegate, Runnable beforeEachCall) implements ToolCallback {
+        @Override
+        public ToolDefinition getToolDefinition() {
+            return delegate.getToolDefinition();
+        }
+
+        @Override
+        public String call(String toolInput) {
+            beforeEachCall.run();
+            return delegate.call(toolInput);
         }
     }
 

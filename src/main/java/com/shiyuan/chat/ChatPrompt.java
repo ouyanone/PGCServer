@@ -19,8 +19,17 @@ public final class ChatPrompt {
             - After changing anything, say exactly what you created or changed: names, dates and ids.
             """;
 
+    /** Appended when the search_club_rules tool is offered (RAG Stage 6, Spring AI edition only). */
+    static final String RULES_TOOL_LINE = "- For questions about the club's own rules (team play, High-Low, 8421, "
+            + "game rules), call search_club_rules and answer from what it returns. If it returns nothing relevant, "
+            + "say the club rules don't cover that.\n";
+
     public static String system(Optional<PlayerRef> me, LocalDate today, ChatRole role) {
-        String base = system(me, today);
+        return system(me, today, role, false);
+    }
+
+    public static String system(Optional<PlayerRef> me, LocalDate today, ChatRole role, boolean rulesTool) {
+        String base = system(me, today) + (rulesTool ? RULES_TOOL_LINE : "");
         return role == ChatRole.ADMIN ? base + ADMIN_SECTION : base;
     }
 
