@@ -140,6 +140,31 @@ class SpringAiChatControllerTest {
     }
 
     @Test
+    void answer_carriesTools(CapturedOutput log) throws Exception {
+        when(assistant.answer(anyString(), any(), any(), anyString(), any(), any(), any())).thenAnswer(inv -> {
+            ChatUsage usage = inv.getArgument(4);
+            usage.add(100, 10, new BigDecimal("0.0003"));
+            usage.addTool("get_standings");
+            return "You're #7.";
+        });
+        mvc.perform(post(URL).with(member("sub-A")).contentType(MediaType.APPLICATION_JSON).content(ask("Where am I?")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("You're #7."))
+                .andExpect(jsonPath("$.tools[0]").value("get_standings"))
+                .andExpect(jsonPath("$.tools.length()").value(1));
+        assertThat(log.getOut()).contains("tools=[get_standings]");
+    }
+
+    @Test
+    void refusal_hasNoToolsField() throws Exception {
+        when(limits.tryConsume("sub-A")).thenReturn(false);
+        mvc.perform(post(URL).with(member("sub-A")).contentType(MediaType.APPLICATION_JSON).content(ask("hi")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refusal").value("daily_limit"))
+                .andExpect(jsonPath("$.tools").doesNotExist());
+    }
+
+    @Test
     void answered_savesHistory_recordsSpend(CapturedOutput log) throws Exception {
         answers("You're #7.", 1200, 100, "0.0034");
         mvc.perform(post(URL).with(member("sub-A")).contentType(MediaType.APPLICATION_JSON).content(ask("Where am I?")))

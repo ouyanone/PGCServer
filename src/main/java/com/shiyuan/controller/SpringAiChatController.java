@@ -101,7 +101,7 @@ public class SpringAiChatController {
                     LocalDate.now(clock), ChatRole.of(member));
             history.save(sub, question, answer);
             outcome = "answered";
-            return ResponseEntity.ok(ChatResponse.answer(answer));
+            return ResponseEntity.ok(ChatResponse.answer(answer, usage.toolNames()));
         } catch (SignInRequiredException e) {
             outcome = "signin:" + e.getMessage();
             return signInAgain(sub);
@@ -117,8 +117,8 @@ public class SpringAiChatController {
             if (usage.inputTokens() > 0 || usage.outputTokens() > 0) {
                 budget.record(usage.cost(), usage.inputTokens(), usage.outputTokens());
             }
-            log.info("chat impl=springai sub={} outcome={} in={} out={} cost={}", sub, outcome,
-                    usage.inputTokens(), usage.outputTokens(), usage.cost().toPlainString());
+            log.info("chat impl=springai sub={} outcome={} in={} out={} cost={} tools={}", sub, outcome,
+                    usage.inputTokens(), usage.outputTokens(), usage.cost().toPlainString(), usage.toolNames());
         }
     }
 
