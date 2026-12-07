@@ -7,3 +7,6 @@ target/
 
 # superpowers scratch (brainstorm mockups, plan ledgers)
 .superpowers/
+
+# Agent eval live check: real member data, never committed
+eval-results/live/
