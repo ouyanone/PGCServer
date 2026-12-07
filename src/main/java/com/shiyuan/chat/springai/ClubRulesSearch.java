@@ -59,9 +59,34 @@ public final class ClubRulesSearch {
         if (!Files.isRegularFile(storeFile)) {
             throw new IllegalStateException("club rules store file not found: " + storeFile);
         }
+        checkVectors(storeFile, queryEmbeddings.dimensions());
         SimpleVectorStore store = SimpleVectorStore.builder(queryEmbeddings).build();
         store.load(storeFile.toFile());
         return new ClubRulesSearch(store);
+    }
+
+    /**
+     * The file must have chunks, and their vectors must be the size the query model makes: otherwise every
+     * search would fail (or find nothing) while the server looks healthy. The file is SimpleVectorStore's JSON:
+     * {id: {text, embedding, metadata}}.
+     */
+    private static void checkVectors(Path storeFile, int dimensions) {
+        JsonNode root;
+        try {
+            root = JSON.readTree(storeFile.toFile());
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("club rules store file unreadable: " + storeFile, e);
+        }
+        if (root == null || root.isEmpty()) {
+            throw new IllegalStateException("club rules store file has no chunks: " + storeFile);
+        }
+        for (JsonNode chunk : root) {
+            int size = chunk.path("embedding").size();
+            if (size != dimensions) {
+                throw new IllegalStateException("club rules store file " + storeFile + " has vectors of size " + size
+                        + ", but the query model makes " + dimensions + ": re-export it with the same model");
+            }
+        }
     }
 
     public ToolCallback tool() {

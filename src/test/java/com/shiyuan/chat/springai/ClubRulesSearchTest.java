@@ -21,7 +21,7 @@ import org.springframework.ai.vectorstore.SimpleVectorStore;
 class ClubRulesSearchTest {
 
     /** Fixed 3-number vectors by keyword: enough to know which chunk is closest. Can be made to fail. */
-    static final class FakeEmbeddings implements EmbeddingModel {
+    static class FakeEmbeddings implements EmbeddingModel {
         static final Map<String, float[]> BY_WORD = Map.of(
                 "8421", new float[] {1, 0, 0},
                 "High-Low", new float[] {0, 1, 0},
@@ -117,6 +117,30 @@ class ClubRulesSearchTest {
         assertThatThrownBy(() -> ClubRulesSearch.load(missing, embeddings))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(missing.toString());
+    }
+
+    /** A store embedded with another model size would make every search fail; say so at startup. */
+    @Test
+    void storeOfOtherDimension_failsAtLoad() {
+        Path file = storeFile(dir); // 3-number vectors
+        EmbeddingModel fourDims = new FakeEmbeddings() {
+            @Override
+            public int dimensions() {
+                return 4;
+            }
+        };
+        assertThatThrownBy(() -> ClubRulesSearch.load(file, fourDims))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(file.toString()).hasMessageContaining("3").hasMessageContaining("4");
+    }
+
+    @Test
+    void emptyStore_failsAtLoad() throws Exception {
+        Path file = dir.resolve("empty.json");
+        java.nio.file.Files.writeString(file, "{}");
+        assertThatThrownBy(() -> ClubRulesSearch.load(file, embeddings))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("no chunks");
     }
 
     @Test
