@@ -1,0 +1,223 @@
+{
+  "source" : "PGCSpringMCP 932efd1",
+  "tools" : [ {
+    "name" : "list_courses",
+    "description" : "Every golf course the PGC club plays, with its par, course rating and slope.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : { },
+      "required" : [ ],
+      "additionalProperties" : false
+    }
+  }, {
+    "name" : "list_players",
+    "description" : "Every PGC player, active and inactive: playerId, first and last name, nickname, PGC handicap and an isActive flag. This is the whole roster, one row per player, so use it only for questions about the club as a whole -- how many players, who is inactive, who has the lowest handicap. To look up one person by name use find_player instead; for one player's full detail use get_player_profile.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : { },
+      "required" : [ ],
+      "additionalProperties" : false
+    }
+  }, {
+    "name" : "find_player",
+    "description" : "Find PGC players whose first name, last name, full name or nickname contains the given text, and return their playerId. Case-insensitive. Use this to turn a name into the playerId that get_player_profile needs.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : {
+        "name" : {
+          "type" : "string",
+          "description" : "Part of a player's first name, last name, full name or nickname"
+        }
+      },
+      "required" : [ "name" ],
+      "additionalProperties" : false
+    }
+  }, {
+    "name" : "get_player_profile",
+    "description" : "One PGC player's profile: names, nicknames, PGC and USGA handicap, PGC Cup points and whether they are active. Takes the numeric playerId that find_player returns.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : {
+        "playerId" : {
+          "type" : "integer",
+          "description" : "The numeric player id, as returned by find_player"
+        }
+      },
+      "required" : [ "playerId" ],
+      "additionalProperties" : false
+    }
+  }, {
+    "name" : "get_player_score_history",
+    "description" : "One PGC player's rounds: event, date, course, gross and net score, handicap differential and PGC Cup points earned, newest first. Returns the current season unless a season is named; pass season \"all\" for every round on record. A season is matched by any part of its name, so \"2025\" finds the season called \"PGC 2025\". The allSeasons block (rounds played, best, average and latest gross) always covers the player's entire history, whichever season the rounds list shows. Takes the numeric playerId that find_player returns.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : {
+        "playerId" : {
+          "type" : "integer",
+          "description" : "The numeric player id, as returned by find_player"
+        },
+        "season" : {
+          "type" : "string",
+          "description" : "Part of a season's name, such as \"2025\", or \"all\" for every season. Leave out for the current season."
+        },
+        "includeHoles" : {
+          "type" : "boolean",
+          "description" : "true to add each round's hole-by-hole strokes and pars (36 extra numbers per round). Leave out unless the question is about individual holes."
+        }
+      },
+      "required" : [ "playerId" ],
+      "additionalProperties" : false
+    }
+  }, {
+    "name" : "get_standings",
+    "description" : "The PGC Cup points table: each player's rank, playerId, name, PGC Cup points and handicaps, highest points first. Players level on points share a rank. Returns the top 20 unless a limit is given, and says how many players the table has in total. Most of the club sits on zero points, so a large limit mostly adds rows that say nothing.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : {
+        "limit" : {
+          "type" : "integer",
+          "description" : "How many players to return, counted from the top of the table. Defaults to 20."
+        }
+      },
+      "required" : [ ],
+      "additionalProperties" : false
+    }
+  }, {
+    "name" : "get_club_news",
+    "description" : "The PGC club's news posts, newest first: id, title, publish date and the post's text. Returns the 5 most recent unless a limit is given. Posts are written by the club, often in Chinese, and can be several paragraphs each.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : {
+        "limit" : {
+          "type" : "integer",
+          "description" : "How many posts to return, newest first. Defaults to 5."
+        }
+      },
+      "required" : [ ],
+      "additionalProperties" : false
+    }
+  }, {
+    "name" : "list_events",
+    "description" : "The PGC club's events (single rounds of golf), newest first: eventId, name, date, status, course, season, and the tournament the round belongs to if any. Returns the 10 most recent unless a limit is given. Can be narrowed by season and by status. Use this to turn an event's name or date into the eventId that get_event_scores and get_event_rewards need.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : {
+        "season" : {
+          "type" : "string",
+          "description" : "Part of a season's name, such as \"2025\" for the season called \"PGC 2025\". Leave out for every season."
+        },
+        "status" : {
+          "type" : "string",
+          "description" : "An event status to match exactly, such as FINISHED. Case does not matter. Leave out for every status."
+        },
+        "limit" : {
+          "type" : "integer",
+          "description" : "How many events to return, newest first. Defaults to 10."
+        }
+      },
+      "required" : [ ],
+      "additionalProperties" : false
+    }
+  }, {
+    "name" : "get_event_scores",
+    "description" : "Every player's score at one PGC event, lowest gross first: gross and net score, PGC Cup points earned at the event, and both handicaps. front9ToPar and back9ToPar are strokes relative to par for each nine (3 means three over, -1 one under), not stroke counts. Can be narrowed to one player by part of their name. Takes the numeric eventId that list_events returns.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : {
+        "eventId" : {
+          "type" : "integer",
+          "description" : "The numeric event id, as returned by list_events"
+        },
+        "playerName" : {
+          "type" : "string",
+          "description" : "Part of a player's name, to return only their score. Leave out for the full field."
+        },
+        "includeHoles" : {
+          "type" : "boolean",
+          "description" : "true to add each player's 18 hole-by-hole results relative to par, and the course's par for each hole. Leave out unless the question is about individual holes."
+        }
+      },
+      "required" : [ "eventId" ],
+      "additionalProperties" : false
+    }
+  }, {
+    "name" : "get_event_rewards",
+    "description" : "The prizes awarded at one PGC event and who won each: reward group, reward name and the winner's name, in the club's own display order. Reward names are written by the club and are usually in Chinese. Takes the numeric eventId that list_events returns.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : {
+        "eventId" : {
+          "type" : "integer",
+          "description" : "The numeric event id, as returned by list_events"
+        }
+      },
+      "required" : [ "eventId" ],
+      "additionalProperties" : false
+    }
+  }, {
+    "name" : "list_tournaments",
+    "description" : "The PGC club's tournaments (a tournament is one or more rounds, each an event), newest first: tournamentId, name, season, number of rounds, and the dates of its first and last round. Can be narrowed by season. Use this to get the tournamentId that get_tournament_totals needs; the rounds themselves are in list_events.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : {
+        "season" : {
+          "type" : "string",
+          "description" : "Part of a season's name, such as \"2026\". Leave out for every season."
+        }
+      },
+      "required" : [ ],
+      "additionalProperties" : false
+    }
+  }, {
+    "name" : "get_tournament_totals",
+    "description" : "Each player's totals across every round of one PGC tournament: rounds played, total gross, total net and total PGC Cup points earned, lowest total gross first. Players who missed a round are listed after those who played them all and are marked complete:false, because a total over fewer rounds is lower without being better. Takes the numeric tournamentId that list_tournaments returns. For one round's scores use get_event_scores.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : {
+        "tournamentId" : {
+          "type" : "integer",
+          "description" : "The numeric tournament id, as returned by list_tournaments"
+        }
+      },
+      "required" : [ "tournamentId" ],
+      "additionalProperties" : false
+    }
+  }, {
+    "name" : "list_seasons",
+    "description" : "Every PGC season with its seasonId and name. Use it to find the seasonId a new tournament belongs to.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : { },
+      "required" : [ ],
+      "additionalProperties" : false
+    }
+  }, {
+    "name" : "get_event_groups",
+    "description" : "An event's tees: teeId, tee name, tee time and the players in each (playerId and name). Use it to find a teeId, to see existing tee-time formats, or to show the groups.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "type" : "object",
+      "properties" : {
+        "eventId" : {
+          "type" : "integer",
+          "description" : "Event id"
+        }
+      },
+      "required" : [ "eventId" ],
+      "additionalProperties" : false
+    }
+  } ]
+}

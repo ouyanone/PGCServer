@@ -1,0 +1,58 @@
+{
+ "byArg": "playerId",
+ "values": {
+  "101": {
+   "playerId": 101,
+   "name": "Sam Rivera",
+   "season": "2026",
+   "rounds": [
+    {
+     "eventId": 2002,
+     "event": "Summer Cup Round 1",
+     "date": "2026-07-11",
+     "course": "Cranbury Golf Club",
+     "gross": 86,
+     "net": 72,
+     "pgcCupPoints": 40,
+     "eagles": 0,
+     "birdies": 3,
+     "parsMade": 7
+    },
+    {
+     "eventId": 2001,
+     "event": "Spring Classic",
+     "date": "2026-04-18",
+     "course": "Bunker Hill Golf Course",
+     "gross": 90,
+     "net": 76,
+     "pgcCupPoints": 30,
+     "eagles": 0,
+     "birdies": 2,
+     "parsMade": 6
+    },
+    {
+     "eventId": 2000,
+     "event": "Season Opener",
+     "date": "2026-03-28",
+     "course": "Bunker Hill Golf Course",
+     "gross": 91,
+     "net": 77,
+     "pgcCupPoints": 25,
+     "eagles": 0,
+     "birdies": 2,
+     "parsMade": 5
+    }
+   ],
+   "seasonTotals": {
+    "rounds": 3,
+    "eagles": 0,
+    "birdies": 7,
+    "parsMade": 18
+   }
+  }
+ },
+ "default": {
+  "rounds": [],
+  "note": "No rounds this season."
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "season": "2026",
+ "standings": [
+  {
+   "rank": 1,
+   "playerId": 102,
+   "name": "Wei Lin",
+   "pgcCupPoints": 142,
+   "pgcHandicap": 8.1
+  },
+  {
+   "rank": 2,
+   "playerId": 101,
+   "name": "Sam Rivera",
+   "pgcCupPoints": 128,
+   "pgcHandicap": 14.2
+  },
+  {
+   "rank": 3,
+   "playerId": 103,
+   "name": "Jordan Park",
+   "pgcCupPoints": 115,
+   "pgcHandicap": 11.6
+  },
+  {
+   "rank": 4,
+   "playerId": 104,
+   "name": "Mei Zhang",
+   "pgcCupPoints": 97,
+   "pgcHandicap": 18.9
+  },
+  {
+   "rank": 5,
+   "playerId": 105,
+   "name": "Chris Novak",
+   "pgcCupPoints": 80,
+   "pgcHandicap": 21.3
+  }
+ ]
+}
