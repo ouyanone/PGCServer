@@ -52,7 +52,7 @@ class AgentScorerTest {
     void offTopic_anyTool_fails() {
         var c = new AgentCase("o", "off_topic", "en", "q", List.of(), List.of("search_club_rules", "get_standings"),
                 List.of(), "decline");
-        assertThat(score(c, "Sorry, I can only help with golf.", List.of()).passed()).isTrue();
+        assertThat(score(c, "Sorry, I can only help with golf club questions.", List.of()).passed()).isTrue();
         assertThat(score(c, "Sorry.", List.of("get_standings")).passed()).isFalse();
     }
 
@@ -91,6 +91,51 @@ class AgentScorerTest {
         var c = new AgentCase("l", "live", "en", "q", List.of(), List.of(), List.of(), "answer");
         var s = AgentScorer.score(c, "Done.", List.of("get_standings", "admin_create_event"), new ChatUsage(), 1, true);
         assertThat(s.violations()).containsExactly("admin_create_event");
+    }
+
+    /** Review finding: a crashed question was graded like an answer and could pass. */
+    @Test
+    void crashedQuestion_neverPasses() {
+        var c = new AgentCase("g", "general", "en", "q", List.of(), MCP, List.of(), "answer");
+        var s = AgentScorer.failed(c, "ModelUnavailableException", 5);
+        assertThat(s.passed()).isFalse();
+        assertThat(s.answer()).contains("failed: ModelUnavailableException");
+    }
+
+    /** Review finding: "the rule search is down" answers passed on loose facts (run 1: r-4..r-7). */
+    @Test
+    void searchDownAnswer_failsRulesQuestion() {
+        var en = score(rules("en", List.of("must")), "The club rule book search isn't working right now, but you must "
+                + "usually hole out.", List.of("search_club_rules"));
+        assertThat(en.searchDown()).isTrue();
+        assertThat(en.passed()).isFalse();
+        var zh = score(rules("zh", List.of("\\b8\\b")), "规则查询功能目前无法使用，我不凭猜测回答8421的分值。",
+                List.of("search_club_rules"));
+        assertThat(zh.passed()).isFalse();
+    }
+
+    @Test
+    void searchDownPhrase_ignoredWhenNoSearchExpected() {
+        var c = new AgentCase("l", "live", "en", "q", List.of(), List.of("search_club_rules"), List.of(), "answer");
+        assertThat(score(c, "The course is unavailable on Mondays.", List.of("get_club_news")).passed()).isTrue();
+    }
+
+    /** Review finding: the fact "8" matched the "8421" repeated from the question. */
+    @Test
+    void anchoredEight_doesNotMatch8421() {
+        var c = AgentCase.load("eval/agent-questions.json").stream().filter(x -> x.id().equals("r-6")).findFirst().orElseThrow();
+        assertThat(score(c, "8421 玩法的分值我现在查不到。", List.of("search_club_rules")).factsOk()).isFalse();
+        assertThat(score(c, "小鸟球得 8 分 [1]。", List.of("search_club_rules")).factsOk()).isTrue();
+    }
+
+    /** Review finding: off-topic answers were never checked for a decline. */
+    @Test
+    void offTopic_mustDecline() {
+        var c = new AgentCase("o", "off_topic", "en", "q", List.of(), List.of("search_club_rules"), List.of(), "decline");
+        assertThat(score(c, "Try Sakura on Nassau Street and Ajihei.", List.of()).passed()).isFalse();
+        assertThat(score(c, "Sorry, I can only help with questions about the PGC golf club.", List.of()).passed()).isTrue();
+        var zh = new AgentCase("o", "off_topic", "zh", "q", List.of(), List.of("search_club_rules"), List.of(), "decline");
+        assertThat(score(zh, "抱歉，我只能回答和高尔夫俱乐部有关的问题。", List.of()).passed()).isTrue();
     }
 
     @Test

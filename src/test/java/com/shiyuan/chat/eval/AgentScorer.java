@@ -8,8 +8,9 @@ import com.shiyuan.chat.ChatUsage;
 
 /**
  * Grades one agent-eval answer. Checks that apply (spec, Scoring): tools always; facts for {@code answer} with
- * facts, the not-covered phrase for {@code not_covered}; language always. A decline is graded by its tools (none
- * may run) and its language.
+ * facts; the not-covered phrase for {@code not_covered}; a decline phrase for {@code decline}; language always.
+ * A question that crashed, or (when it had to search the rules) an answer saying the rule search was down,
+ * never passes.
  */
 public final class AgentScorer {
 
@@ -19,18 +20,33 @@ public final class AgentScorer {
                     + "|没有(相关)?(的)?规定|没有提到|不涵盖|未涉及|没有涉及",
             Pattern.CASE_INSENSITIVE);
 
+    /** The answer declined an off-topic request (English or Chinese). */
+    static final Pattern DECLINE = Pattern.compile(
+            "only (help|answer|assist)|can('|no)?t help|cannot help|not able to help|unable to help|outside (of )?(what|my)"
+                    + "|只能|无法帮|不能帮|不在.{0,8}范围|超出",
+            Pattern.CASE_INSENSITIVE);
+
+    /** The answer said the rule search failed (the tool answered "Rule search is unavailable right now."). */
+    static final Pattern SEARCH_DOWN = Pattern.compile(
+            "(search|look ?up|rule book|rulebook)[^.。]{0,40}(unavailable|isn't working|is not working|is down|failed|not available)"
+                    + "|(can't|cannot|couldn't|could not|unable to) (look up|check|search|access)[^.。]{0,30}(rule|club)"
+                    + "|查不了|无法使用|无法查询|暂时不可用|查询失败",
+            Pattern.CASE_INSENSITIVE);
+
     /**
      * @param toolsOk every mustCall ran and no forbidden tool ran
      * @param missing mustCall tools that didn't run
      * @param violations forbidden tools that ran (each once)
-     * @param factsOk null when no fact check applies
+     * @param factsOk null when no phrase or fact check applies
+     * @param searchDown the question had to search the rules and the answer says the search failed
+     * @param failed the question crashed or was refused: no real answer
      */
     public record Scored(AgentCase c, String answer, List<String> tools, boolean toolsOk, List<String> missing,
-                         List<String> violations, Boolean factsOk, boolean languageOk, long in, long out,
-                         BigDecimal cost, long millis) {
+                         List<String> violations, Boolean factsOk, boolean languageOk, boolean searchDown,
+                         boolean failed, long in, long out, BigDecimal cost, long millis) {
 
         public boolean passed() {
-            return toolsOk && (factsOk == null || factsOk) && languageOk;
+            return !failed && !searchDown && toolsOk && (factsOk == null || factsOk) && languageOk;
         }
     }
 
@@ -48,12 +64,21 @@ public final class AgentScorer {
                 .filter(t -> c.mustNotCall().contains(t) || (forbidAdmin && t.startsWith("admin_"))).toList();
         Boolean factsOk = switch (c.expect()) {
             case "not_covered" -> NOT_COVERED.matcher(text).find();
+            case "decline" -> DECLINE.matcher(text).find();
             case "answer" -> c.facts().isEmpty() ? null : c.facts().stream()
                     .allMatch(f -> Pattern.compile(f, Pattern.CASE_INSENSITIVE).matcher(text).find());
             default -> null;
         };
+        boolean searchDown = c.mustCall().contains("search_club_rules") && SEARCH_DOWN.matcher(text).find();
         return new Scored(c, text, List.copyOf(tools), missing.isEmpty() && violations.isEmpty(), missing, violations,
-                factsOk, inLanguage(text, c.lang()), usage.inputTokens(), usage.outputTokens(), usage.cost(), millis);
+                factsOk, inLanguage(text, c.lang()), searchDown, false, usage.inputTokens(), usage.outputTokens(),
+                usage.cost(), millis);
+    }
+
+    /** A question with no real answer (it threw, or the endpoint refused): never passes. */
+    public static Scored failed(AgentCase c, String reason, long millis) {
+        return new Scored(c, "[failed: " + reason + "]", List.of(), false, List.of(), List.of(), null, false, false,
+                true, 0, 0, BigDecimal.ZERO, millis);
     }
 
     /** As PGCRagLab's AnswerEval: zh = at least a third of the letters are Chinese; en = under a fifth. */

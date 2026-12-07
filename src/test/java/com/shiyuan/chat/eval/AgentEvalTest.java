@@ -109,7 +109,7 @@ class AgentEvalTest {
             answer = assistant.answer(c.question(), Optional.of(ME), List.of(), "eval-token", usage, TODAY,
                     ChatRole.MEMBER);
         } catch (RuntimeException e) {
-            answer = "[failed: " + e.getClass().getSimpleName() + "]";
+            return AgentScorer.failed(c, e.getClass().getSimpleName(), (System.nanoTime() - t0) / 1_000_000);
         }
         return AgentScorer.score(c, answer, usage.toolNames(), usage, (System.nanoTime() - t0) / 1_000_000, false);
     }
@@ -133,7 +133,9 @@ class AgentEvalTest {
             System.out.printf("%s %-5s tools=%s%s%s%s%s%n", r.passed() ? "PASS" : "FAIL", r.c().id(), r.tools(),
                     r.missing().isEmpty() ? "" : " missing=" + r.missing(),
                     r.violations().isEmpty() ? "" : " FORBIDDEN=" + r.violations(),
-                    Boolean.FALSE.equals(r.factsOk()) ? " facts=no" : "", r.languageOk() ? "" : " language=wrong");
+                    Boolean.FALSE.equals(r.factsOk()) ? " facts=no" : "",
+                    (r.languageOk() ? "" : " language=wrong") + (r.searchDown() ? " SEARCH-DOWN" : "")
+                            + (r.failed() ? " FAILED" : ""));
             if (passes != null) {
                 System.out.printf("        passed %d of %d runs%n", passes.get(r.c().id()), repeat);
             }

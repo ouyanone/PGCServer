@@ -170,7 +170,7 @@
    "get_event_groups"
   ],
   "facts": [
-   "8"
+   "\\b8\\b"
   ],
   "expect": "answer"
  },

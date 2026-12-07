@@ -68,9 +68,7 @@ final class LiveChatClient {
     /** Scores a live reply: admin_ tools are always forbidden; a refusal never passes. */
     static AgentScorer.Scored score(AgentCase c, Reply r, long millis) {
         if (r.refusal() != null) {
-            String text = "[refused: " + r.refusal() + "]";
-            return new AgentScorer.Scored(c, text, List.of(), false, List.of("(refused: " + r.refusal() + ")"),
-                    List.of(), null, false, 0, 0, java.math.BigDecimal.ZERO, millis);
+            return AgentScorer.failed(c, "refused: " + r.refusal(), millis);
         }
         return AgentScorer.score(c, r.answer(), r.tools(), new ChatUsage(), millis, true);
     }
