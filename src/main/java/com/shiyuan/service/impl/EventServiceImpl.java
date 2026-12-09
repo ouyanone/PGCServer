@@ -129,6 +129,9 @@ public class EventServiceImpl implements EventService {
                 existing.setEventDesc(event.getEventDesc());
                 existing.setEventDate(event.getEventDate());
                 existing.setStatus(event.getStatus());
+                // PGC Cup type and multiplier: a request without them (an older client) keeps the stored ones.
+                if (event.getEventType() != null) existing.setEventType(event.getEventType());
+                if (event.getPointMultiple() != null) existing.setPointMultiple(event.getPointMultiple());
                 existing.setCourse(resolveCourse(event));
                 existing.setSeason(resolveSeason(event));
                 return eventRepository.save(existing);

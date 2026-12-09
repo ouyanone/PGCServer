@@ -19,6 +19,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.shiyuan.dao.entity.db.Event;
 import com.shiyuan.dao.entity.db.Player;
 import com.shiyuan.dao.entity.db.PlayerScore;
 import com.shiyuan.dao.repository.EventPhotoRepository;
@@ -126,5 +127,41 @@ class EventServiceImplTest {
 
         assertEquals(0.0, orphan.getEntryPGCHandicap()); // untouched
         verify(playerScoreRepository).saveAll(List.of(orphan));
+    }
+
+    // ── saveEvent: PGC Cup event type and multiplier (design 2026-12-09) ────
+
+    private Event storedPlayoff() {
+        Event existing = new Event();
+        existing.setId(5L);
+        existing.setEventType("PLAYOFF");
+        existing.setPointMultiple(3);
+        when(eventRepository.findById((Long) 5L)).thenReturn(java.util.Optional.of(existing));
+        when(eventRepository.save(org.mockito.ArgumentMatchers.any(Event.class))).thenAnswer(inv -> inv.getArgument(0));
+        return existing;
+    }
+
+    @Test
+    void saveEvent_withoutTypeFields_keepsStoredTypeAndMultiple() {
+        storedPlayoff();
+        Event update = new Event();
+        update.setId(5L);
+        update.setEventType(null);
+        update.setPointMultiple(null);
+        Event saved = eventService.saveEvent(update);
+        assertEquals("PLAYOFF", saved.getEventType());
+        assertEquals(3, saved.getPointMultiple());
+    }
+
+    @Test
+    void saveEvent_withTypeFields_updatesThem() {
+        storedPlayoff();
+        Event update = new Event();
+        update.setId(5L);
+        update.setEventType("PRACTICE");
+        update.setPointMultiple(0);
+        Event saved = eventService.saveEvent(update);
+        assertEquals("PRACTICE", saved.getEventType());
+        assertEquals(0, saved.getPointMultiple());
     }
 }

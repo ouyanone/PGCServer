@@ -23,6 +23,11 @@ public interface PlayerRepository extends CrudRepository<Player, Long>{
 	/** The club assistant's "me": the login email, matched case-insensitively. */
 	List<Player> findByEmailIgnoreCase(String email);
 
+	/** New PGC Cup season: every player, active or not, starts at 0. */
+	@Modifying
+	@Query("UPDATE Player p SET p.pgcPoints = 0")
+	int zeroAllPgcPoints();
+
 	@Modifying
 	@Query("UPDATE Player p SET p.pgcPoints = :points WHERE p.id = :id")
 	void updatePgcPoints(@Param("id") Long id, @Param("points") int points);
