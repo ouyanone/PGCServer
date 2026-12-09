@@ -2491,3 +2491,14 @@ production runs Tomcat 10.1.30 and Boot 4 needs Tomcat 11.
   fixed test-first; 7 minors deferred. Recovery endpoint: `POST /webapi/admin/points/seasons/{id}/standings`.
 - **Local gotcha**: iCloud syncs ~/Documents and created hundreds of " 2"/" 3" copies in `target/`; the duplicate
   main classes stopped `spring-boot:run`. `mvn clean` fixed it.
+- **Deployed 2026-12-09** (owner's go-ahead): PRs #11 (PGCServer) and #5 (PGCUI) merged to `main`; production backup
+  `db-dump/pgc-20261209-163320-server-backup.sql.gz` (16 tables, dump completed); `ddl/pgc-cup-points.sql`
+  applied (12 events REGULAR ×1, `season_points` created); WAR from `main` (133 MB, 1 bundle, no DB password inside),
+  old WAR backed up and checksum-verified as `ROOT.war.12092026_1637`. Production standings identical before/after
+  (112 active players).
+- **Security fix in the same deploy**: the database password is no longer kept in the repository. It lives only in
+  the server's configuration; the previous password was changed on the server, so the copy left in git history
+  no longer works. The backup procedure now reads the password on the server.
+- **Fix after the deploy**: editing an event with an empty description failed with "Column 'event_desc' cannot be
+  null" (the Edit dialog omits an empty description). An omitted description is now saved as empty
+  (`fix-empty-event-desc`). Event 1156 "2026 season playoff" set to PLAYOFF ×3; standings unchanged.
