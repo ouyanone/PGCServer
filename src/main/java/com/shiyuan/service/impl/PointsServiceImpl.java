@@ -60,12 +60,21 @@ public class PointsServiceImpl implements PointsService {
 
     @Override
     public Long activeSeasonId() {
+        Long begun = latestBegunSeasonId();
+        if (begun != null) {
+            return begun;
+        }
+        Season today = seasonRepository.findCurrentSeason(Date.valueOf(LocalDate.now()));
+        return today == null ? null : today.getId();
+    }
+
+    @Override
+    public Long latestBegunSeasonId() {
         List<Event> begun = eventRepository.findCupEventsNewestSeasonFirst(BEGUN);
         if (begun != null && !begun.isEmpty() && begun.get(0).getSeason() != null) {
             return begun.get(0).getSeason().getId();
         }
-        Season today = seasonRepository.findCurrentSeason(Date.valueOf(LocalDate.now()));
-        return today == null ? null : today.getId();
+        return null;
     }
 
     @Override

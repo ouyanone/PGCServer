@@ -17,6 +17,9 @@ public interface PointsService {
     /** The season whose first Cup event was started most recently; before any, the season containing today. */
     Long activeSeasonId();
 
+    /** The newest season (by start date) with a non-practice event STARTED, FINISHED or CLOSED; null if none. */
+    Long latestBegunSeasonId();
+
     /** Recalculates a season and replaces its saved standings (active players with points, ranks shared on ties). */
     void saveSeasonStandings(Long seasonId);
     List<Player> getStandings();

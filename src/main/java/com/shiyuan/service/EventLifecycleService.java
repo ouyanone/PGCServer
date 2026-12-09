@@ -36,11 +36,14 @@ public class EventLifecycleService {
     private static final List<String> PLAYED = List.of("FINISHED", "CLOSED");
     private static final List<String> BEGUN = List.of("STARTED", "FINISHED", "CLOSED");
 
-    /** The event's state before the save, read as plain values (the entity itself may be updated in place). */
-    public record Snapshot(String status, String eventType, Integer pointMultiple) {
-        public static Snapshot of(Event e) {
-            return e == null ? new Snapshot(null, null, null)
-                    : new Snapshot(e.getStatus(), e.getEventType(), e.getPointMultiple());
+    /**
+     * The event's state before the save, as plain values (the entity itself may be updated in place), and the
+     * newest season with a begun Cup event at that moment.
+     */
+    public record Snapshot(String status, String eventType, Integer pointMultiple, Long latestBegunSeasonId) {
+        public static Snapshot of(Event e, Long latestBegunSeasonId) {
+            return e == null ? new Snapshot(null, null, null, latestBegunSeasonId)
+                    : new Snapshot(e.getStatus(), e.getEventType(), e.getPointMultiple(), latestBegunSeasonId);
         }
     }
 
@@ -58,9 +61,17 @@ public class EventLifecycleService {
         String now = after.getStatus();
         Long seasonId = after.getSeason() == null ? null : after.getSeason().getId();
 
+        // A new Cup season: this change made the event's season the newest one with a begun Cup event, by any
+        // route (started, finished straight from INIT, moved into the season, or a practice event made regular).
+        // Older seasons never qualify, so starting a back-dated season's first event can't wipe the standings.
+        if (seasonId != null && !EventTypes.isPractice(after) && isBegun(now)
+                && seasonId.equals(pointsService.latestBegunSeasonId())
+                && !seasonId.equals(before.latestBegunSeasonId())) {
+            startNewSeason(after);
+        }
+
         if (is(now, "STARTED") && !is(was, "STARTED")) {
             eventService.copyPgcHandicapToScores(after.getId());
-            resetIfSeasonOpener(after);
         }
 
         boolean playedNow = isPlayed(now);
@@ -76,27 +87,20 @@ public class EventLifecycleService {
         boolean typeChanged = !Objects.equals(before.eventType(), after.getEventType());
         boolean multipleChanged = !Objects.equals(before.pointMultiple(), after.getPointMultiple());
         if (playedNow && (typeChanged || multipleChanged)) {
-            pointsService.recalculateSeason(seasonId);
+            // Handicaps first, points last: a handicap save must never follow the points update (review finding).
             boolean practiceBefore = EventTypes.PRACTICE.equals(before.eventType());
             if (practiceBefore != EventTypes.isPractice(after)) {
                 handicapService.recalculateForEvent(after.getId());
             }
+            pointsService.recalculateSeason(seasonId);
             log.info("Played event {} changed to {} x{}; recalculated", after.getId(), after.getEventType(),
                     after.getPointMultiple());
         }
     }
 
-    /** Starts a new Cup season when this is the season's first non-practice event to begin. */
-    void resetIfSeasonOpener(Event event) {
-        if (EventTypes.isPractice(event) || event.getSeason() == null) {
-            return;
-        }
+    /** Saves the previous season's standings (unless already saved) and sets every player's Cup points to 0. */
+    void startNewSeason(Event event) {
         Season season = event.getSeason();
-        boolean othersBegun = eventRepository.findBySeasonIdAndStatusIn(season.getId(), BEGUN).stream()
-                .anyMatch(e -> !EventTypes.isPractice(e) && !Objects.equals(e.getId(), event.getId()));
-        if (othersBegun) {
-            return;
-        }
         List<Season> ended = season.getStart() == null ? List.of() : seasonRepository.findEndedBefore(season.getStart());
         Season previous = ended.isEmpty() ? null : ended.get(0);
         if (previous != null) {
@@ -109,6 +113,10 @@ public class EventLifecycleService {
         int zeroed = playerRepository.zeroAllPgcPoints();
         log.info("New PGC Cup season {} began with event {}; saved season {}; reset {} player(s) to 0",
                 season.getId(), event.getId(), previous == null ? "none" : previous.getId(), zeroed);
+    }
+
+    private static boolean isBegun(String status) {
+        return status != null && BEGUN.stream().anyMatch(s -> s.equalsIgnoreCase(status));
     }
 
     private static boolean isPlayed(String status) {

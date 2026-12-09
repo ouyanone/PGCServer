@@ -51,6 +51,9 @@ public class EventController extends BaseController {
     @Autowired
     EventLifecycleService eventLifecycle;
 
+    @Autowired
+    com.shiyuan.service.PointsService pointsService;
+
 
     /** A missing event is a 404, not a 500 leaking out of the persistence layer. */
     @ExceptionHandler(EventNotFoundException.class)
@@ -141,7 +144,7 @@ public class EventController extends BaseController {
         // Read the previous status first: this is the path the Edit dialog uses to set
         // FINISHED, so it is where the handicap recalculation has to hang.
         Event existing = eventService.getEventById(String.valueOf(id));
-        EventLifecycleService.Snapshot before = EventLifecycleService.Snapshot.of(existing);
+        EventLifecycleService.Snapshot before = EventLifecycleService.Snapshot.of(existing, pointsService.latestBegunSeasonId());
 
         // A request without the Cup fields (an older client) keeps the stored ones.
         if (event.getEventType() == null && existing != null) event.setEventType(existing.getEventType());
@@ -165,7 +168,7 @@ public class EventController extends BaseController {
                                                   @AuthenticationPrincipal OidcUser principal) throws Exception {
         checkPrincipal(principal);
         Event event = eventService.getEventById(String.valueOf(id));
-        EventLifecycleService.Snapshot before = EventLifecycleService.Snapshot.of(event);
+        EventLifecycleService.Snapshot before = EventLifecycleService.Snapshot.of(event, pointsService.latestBegunSeasonId());
         event.setStatus(body.get("status"));
         Event saved = eventService.saveEvent(event);
         // Handicap snapshot on STARTED, new-season reset, handicaps and Cup points on FINISHED.

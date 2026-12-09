@@ -24,11 +24,13 @@ public interface PlayerRepository extends CrudRepository<Player, Long>{
 	List<Player> findByEmailIgnoreCase(String email);
 
 	/** New PGC Cup season: every player, active or not, starts at 0. */
-	@Modifying
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("UPDATE Player p SET p.pgcPoints = 0")
 	int zeroAllPgcPoints();
 
-	@Modifying
+	// Flush pending changes first and clear afterwards, so a Player loaded earlier in the same transaction
+	// can never be saved later with its stale pgc_points (review finding, 2026-12-09).
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("UPDATE Player p SET p.pgcPoints = :points WHERE p.id = :id")
 	void updatePgcPoints(@Param("id") Long id, @Param("points") int points);
 	
