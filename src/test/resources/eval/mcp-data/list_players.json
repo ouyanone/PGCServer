@@ -1,0 +1,52 @@
+{
+ "players": [
+  {
+   "playerId": 101,
+   "firstName": "Sam",
+   "lastName": "Rivera",
+   "nickname": "Sammy",
+   "pgcHandicap": 14.2,
+   "isActive": true
+  },
+  {
+   "playerId": 102,
+   "firstName": "Wei",
+   "lastName": "Lin",
+   "nickname": "林伟",
+   "pgcHandicap": 8.1,
+   "isActive": true
+  },
+  {
+   "playerId": 103,
+   "firstName": "Jordan",
+   "lastName": "Park",
+   "nickname": null,
+   "pgcHandicap": 11.6,
+   "isActive": true
+  },
+  {
+   "playerId": 104,
+   "firstName": "Mei",
+   "lastName": "Zhang",
+   "nickname": "梅",
+   "pgcHandicap": 18.9,
+   "isActive": true
+  },
+  {
+   "playerId": 105,
+   "firstName": "Chris",
+   "lastName": "Novak",
+   "nickname": null,
+   "pgcHandicap": 21.3,
+   "isActive": true
+  },
+  {
+   "playerId": 106,
+   "firstName": "Pat",
+   "lastName": "Okafor",
+   "nickname": null,
+   "pgcHandicap": 16.0,
+   "isActive": false
+  }
+ ]
+}

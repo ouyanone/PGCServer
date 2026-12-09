@@ -170,9 +170,23 @@ public class SpringAiChatAssistant {
                     throw session.translate(e);
                 }
                 toolCalls += requested;
+                recordTools(response, options, usage);
                 recordChanges(result, done);
                 prompt = new Prompt(result.conversationHistory(), options);
             }
+    }
+
+    /** Records the tools that just ran; a name the model asked for without being offered never ran. */
+    private static void recordTools(ChatResponse response, ToolCallingChatOptions options, ChatUsage usage) {
+        java.util.Set<String> offered = new java.util.HashSet<>(options.getToolCallbacks().stream()
+                .map(cb -> cb.getToolDefinition().name()).toList());
+        for (Generation g : response.getResults()) {
+            for (AssistantMessage.ToolCall call : g.getOutput().getToolCalls()) {
+                if (offered.contains(call.name())) {
+                    usage.addTool(call.name());
+                }
+            }
+        }
     }
 
     /** Notes the first sentence of each admin_ tool result that made a change. */

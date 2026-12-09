@@ -1,0 +1,197 @@
+{
+ "byArg": "name",
+ "values": {
+  "sam": {
+   "matches": [
+    {
+     "playerId": 101,
+     "name": "Sam Rivera",
+     "nickname": "Sammy"
+    }
+   ]
+  },
+  "rivera": {
+   "matches": [
+    {
+     "playerId": 101,
+     "name": "Sam Rivera",
+     "nickname": "Sammy"
+    }
+   ]
+  },
+  "sam rivera": {
+   "matches": [
+    {
+     "playerId": 101,
+     "name": "Sam Rivera",
+     "nickname": "Sammy"
+    }
+   ]
+  },
+  "sammy": {
+   "matches": [
+    {
+     "playerId": 101,
+     "name": "Sam Rivera",
+     "nickname": "Sammy"
+    }
+   ]
+  },
+  "wei": {
+   "matches": [
+    {
+     "playerId": 102,
+     "name": "Wei Lin",
+     "nickname": "林伟"
+    }
+   ]
+  },
+  "lin": {
+   "matches": [
+    {
+     "playerId": 102,
+     "name": "Wei Lin",
+     "nickname": "林伟"
+    }
+   ]
+  },
+  "wei lin": {
+   "matches": [
+    {
+     "playerId": 102,
+     "name": "Wei Lin",
+     "nickname": "林伟"
+    }
+   ]
+  },
+  "林伟": {
+   "matches": [
+    {
+     "playerId": 102,
+     "name": "Wei Lin",
+     "nickname": "林伟"
+    }
+   ]
+  },
+  "jordan": {
+   "matches": [
+    {
+     "playerId": 103,
+     "name": "Jordan Park",
+     "nickname": null
+    }
+   ]
+  },
+  "park": {
+   "matches": [
+    {
+     "playerId": 103,
+     "name": "Jordan Park",
+     "nickname": null
+    }
+   ]
+  },
+  "jordan park": {
+   "matches": [
+    {
+     "playerId": 103,
+     "name": "Jordan Park",
+     "nickname": null
+    }
+   ]
+  },
+  "mei": {
+   "matches": [
+    {
+     "playerId": 104,
+     "name": "Mei Zhang",
+     "nickname": "梅"
+    }
+   ]
+  },
+  "zhang": {
+   "matches": [
+    {
+     "playerId": 104,
+     "name": "Mei Zhang",
+     "nickname": "梅"
+    }
+   ]
+  },
+  "mei zhang": {
+   "matches": [
+    {
+     "playerId": 104,
+     "name": "Mei Zhang",
+     "nickname": "梅"
+    }
+   ]
+  },
+  "梅": {
+   "matches": [
+    {
+     "playerId": 104,
+     "name": "Mei Zhang",
+     "nickname": "梅"
+    }
+   ]
+  },
+  "chris": {
+   "matches": [
+    {
+     "playerId": 105,
+     "name": "Chris Novak",
+     "nickname": null
+    }
+   ]
+  },
+  "novak": {
+   "matches": [
+    {
+     "playerId": 105,
+     "name": "Chris Novak",
+     "nickname": null
+    }
+   ]
+  },
+  "chris novak": {
+   "matches": [
+    {
+     "playerId": 105,
+     "name": "Chris Novak",
+     "nickname": null
+    }
+   ]
+  },
+  "pat": {
+   "matches": [
+    {
+     "playerId": 106,
+     "name": "Pat Okafor",
+     "nickname": null
+    }
+   ]
+  },
+  "okafor": {
+   "matches": [
+    {
+     "playerId": 106,
+     "name": "Pat Okafor",
+     "nickname": null
+    }
+   ]
+  },
+  "pat okafor": {
+   "matches": [
+    {
+     "playerId": 106,
+     "name": "Pat Okafor",
+     "nickname": null
+    }
+   ]
+  }
+ },
+ "default": {
+  "matches": []
+ }
+}

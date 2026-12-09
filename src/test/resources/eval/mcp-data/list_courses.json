@@ -1,0 +1,16 @@
+{
+ "courses": [
+  {
+   "name": "Bunker Hill Golf Course",
+   "par": 72,
+   "rating": 70.9,
+   "slope": 125
+  },
+  {
+   "name": "Cranbury Golf Club",
+   "par": 71,
+   "rating": 69.8,
+   "slope": 121
+  }
+ ]
+}

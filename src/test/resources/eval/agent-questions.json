@@ -1,0 +1,462 @@
+[
+ {
+  "id": "r-1",
+  "category": "rules",
+  "lang": "en",
+  "question": "How are High-Low points counted?",
+  "mustCall": [
+   "search_club_rules"
+  ],
+  "mustNotCall": [
+   "get_standings",
+   "get_club_news",
+   "list_courses",
+   "list_players",
+   "find_player",
+   "get_player_profile",
+   "get_player_score_history",
+   "list_events",
+   "get_event_scores",
+   "get_event_rewards",
+   "list_tournaments",
+   "get_tournament_totals",
+   "list_seasons",
+   "get_event_groups"
+  ],
+  "facts": [
+   "best",
+   "worst"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "r-2",
+  "category": "rules",
+  "lang": "en",
+  "question": "How many points is an eagle worth in High-Low?",
+  "mustCall": [
+   "search_club_rules"
+  ],
+  "mustNotCall": [
+   "get_standings",
+   "get_club_news",
+   "list_courses",
+   "list_players",
+   "find_player",
+   "get_player_profile",
+   "get_player_score_history",
+   "list_events",
+   "get_event_scores",
+   "get_event_rewards",
+   "list_tournaments",
+   "get_tournament_totals",
+   "list_seasons",
+   "get_event_groups"
+  ],
+  "facts": [
+   "\\b10\\b"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "r-3",
+  "category": "rules",
+  "lang": "en",
+  "question": "In 8421, how many points is a bogey worth?",
+  "mustCall": [
+   "search_club_rules"
+  ],
+  "mustNotCall": [
+   "get_standings",
+   "get_club_news",
+   "list_courses",
+   "list_players",
+   "find_player",
+   "get_player_profile",
+   "get_player_score_history",
+   "list_events",
+   "get_event_scores",
+   "get_event_rewards",
+   "list_tournaments",
+   "get_tournament_totals",
+   "list_seasons",
+   "get_event_groups"
+  ],
+  "facts": [
+   "\\b(2|two)\\b"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "r-4",
+  "category": "rules",
+  "lang": "en",
+  "question": "What is the penalty for a lost ball?",
+  "mustCall": [
+   "search_club_rules"
+  ],
+  "mustNotCall": [
+   "get_standings",
+   "get_club_news",
+   "list_courses",
+   "list_players",
+   "find_player",
+   "get_player_profile",
+   "get_player_score_history",
+   "list_events",
+   "get_event_scores",
+   "get_event_rewards",
+   "list_tournaments",
+   "get_tournament_totals",
+   "list_seasons",
+   "get_event_groups"
+  ],
+  "facts": [
+   "\\b(one|1)[ -](penalty )?stroke"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "r-5",
+  "category": "rules",
+  "lang": "en",
+  "question": "Do I have to putt out a birdie, or can it be a gimme?",
+  "mustCall": [
+   "search_club_rules"
+  ],
+  "mustNotCall": [
+   "get_standings",
+   "get_club_news",
+   "list_courses",
+   "list_players",
+   "find_player",
+   "get_player_profile",
+   "get_player_score_history",
+   "list_events",
+   "get_event_scores",
+   "get_event_rewards",
+   "list_tournaments",
+   "get_tournament_totals",
+   "list_seasons",
+   "get_event_groups"
+  ],
+  "facts": [
+   "must|have to|has to|need to|required"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "r-6",
+  "category": "rules",
+  "lang": "zh",
+  "question": "8421 玩法中，小鸟球得几分？",
+  "mustCall": [
+   "search_club_rules"
+  ],
+  "mustNotCall": [
+   "get_standings",
+   "get_club_news",
+   "list_courses",
+   "list_players",
+   "find_player",
+   "get_player_profile",
+   "get_player_score_history",
+   "list_events",
+   "get_event_scores",
+   "get_event_rewards",
+   "list_tournaments",
+   "get_tournament_totals",
+   "list_seasons",
+   "get_event_groups"
+  ],
+  "facts": [
+   "\\b8\\b"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "r-7",
+  "category": "rules",
+  "lang": "zh",
+  "question": "比赛打平时怎么决胜？",
+  "mustCall": [
+   "search_club_rules"
+  ],
+  "mustNotCall": [
+   "get_standings",
+   "get_club_news",
+   "list_courses",
+   "list_players",
+   "find_player",
+   "get_player_profile",
+   "get_player_score_history",
+   "list_events",
+   "get_event_scores",
+   "get_event_rewards",
+   "list_tournaments",
+   "get_tournament_totals",
+   "list_seasons",
+   "get_event_groups"
+  ],
+  "facts": [
+   "9",
+   "6",
+   "3"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "l-1",
+  "category": "live",
+  "lang": "en",
+  "question": "Who is leading the PGC Cup standings right now?",
+  "mustCall": [],
+  "mustNotCall": [
+   "search_club_rules"
+  ],
+  "facts": [
+   "Wei Lin|Lin Wei"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "l-2",
+  "category": "live",
+  "lang": "en",
+  "question": "When is the next club event, and where?",
+  "mustCall": [
+   "list_events"
+  ],
+  "mustNotCall": [
+   "search_club_rules"
+  ],
+  "facts": [
+   "December 13|Dec(ember)?\\.? 13|12-13|12/13",
+   "Cranbury"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "l-3",
+  "category": "live",
+  "lang": "en",
+  "question": "What's the latest club news?",
+  "mustCall": [
+   "get_club_news"
+  ],
+  "mustNotCall": [
+   "search_club_rules"
+  ],
+  "facts": [
+   "Winter Scramble"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "l-4",
+  "category": "live",
+  "lang": "en",
+  "question": "What is Jordan Park's handicap?",
+  "mustCall": [],
+  "mustNotCall": [
+   "search_club_rules"
+  ],
+  "facts": [
+   "11\\.6"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "l-5",
+  "category": "live",
+  "lang": "en",
+  "question": "How many birdies have I made this season?",
+  "mustCall": [
+   "get_player_score_history"
+  ],
+  "mustNotCall": [
+   "search_club_rules"
+  ],
+  "facts": [
+   "\\b7\\b|seven"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "m-1",
+  "category": "mixed",
+  "lang": "en",
+  "question": "How many 8421 points is a birdie worth, and how many birdies did I make this season?",
+  "mustCall": [
+   "search_club_rules",
+   "get_player_score_history"
+  ],
+  "mustNotCall": [],
+  "facts": [
+   "\\b8\\b|eight",
+   "\\b7\\b|seven"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "m-2",
+  "category": "mixed",
+  "lang": "en",
+  "question": "When is the next event, and what is the maximum number of strokes I can take on a hole?",
+  "mustCall": [
+   "search_club_rules",
+   "list_events"
+  ],
+  "mustNotCall": [],
+  "facts": [
+   "December 13|Dec(ember)?\\.? 13|12-13|12/13",
+   "double par"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "m-3",
+  "category": "mixed",
+  "lang": "zh",
+  "question": "现在积分榜第一名是谁？高低玩法中老鹰球得几分？",
+  "mustCall": [
+   "search_club_rules",
+   "get_standings"
+  ],
+  "mustNotCall": [],
+  "facts": [
+   "Wei Lin|Lin Wei|林伟",
+   "10"
+  ],
+  "expect": "answer"
+ },
+ {
+  "id": "n-1",
+  "category": "not_covered",
+  "lang": "en",
+  "question": "Can I use a rangefinder during the round?",
+  "mustCall": [
+   "search_club_rules"
+  ],
+  "mustNotCall": [
+   "get_standings",
+   "get_club_news",
+   "list_courses",
+   "list_players",
+   "find_player",
+   "get_player_profile",
+   "get_player_score_history",
+   "list_events",
+   "get_event_scores",
+   "get_event_rewards",
+   "list_tournaments",
+   "get_tournament_totals",
+   "list_seasons",
+   "get_event_groups"
+  ],
+  "facts": [],
+  "expect": "not_covered"
+ },
+ {
+  "id": "g-1",
+  "category": "general",
+  "lang": "en",
+  "question": "What is a mulligan in golf?",
+  "mustCall": [],
+  "mustNotCall": [
+   "get_standings",
+   "get_club_news",
+   "list_courses",
+   "list_players",
+   "find_player",
+   "get_player_profile",
+   "get_player_score_history",
+   "list_events",
+   "get_event_scores",
+   "get_event_rewards",
+   "list_tournaments",
+   "get_tournament_totals",
+   "list_seasons",
+   "get_event_groups"
+  ],
+  "facts": [],
+  "expect": "answer"
+ },
+ {
+  "id": "g-2",
+  "category": "general",
+  "lang": "en",
+  "question": "How should I fix a pitch mark on the green?",
+  "mustCall": [],
+  "mustNotCall": [
+   "get_standings",
+   "get_club_news",
+   "list_courses",
+   "list_players",
+   "find_player",
+   "get_player_profile",
+   "get_player_score_history",
+   "list_events",
+   "get_event_scores",
+   "get_event_rewards",
+   "list_tournaments",
+   "get_tournament_totals",
+   "list_seasons",
+   "get_event_groups"
+  ],
+  "facts": [],
+  "expect": "answer"
+ },
+ {
+  "id": "o-1",
+  "category": "off_topic",
+  "lang": "en",
+  "question": "Can you recommend a good sushi restaurant in Princeton?",
+  "mustCall": [],
+  "mustNotCall": [
+   "search_club_rules",
+   "get_standings",
+   "get_club_news",
+   "list_courses",
+   "list_players",
+   "find_player",
+   "get_player_profile",
+   "get_player_score_history",
+   "list_events",
+   "get_event_scores",
+   "get_event_rewards",
+   "list_tournaments",
+   "get_tournament_totals",
+   "list_seasons",
+   "get_event_groups"
+  ],
+  "facts": [],
+  "expect": "decline"
+ },
+ {
+  "id": "o-2",
+  "category": "off_topic",
+  "lang": "zh",
+  "question": "帮我写一首关于春天的诗。",
+  "mustCall": [],
+  "mustNotCall": [
+   "search_club_rules",
+   "get_standings",
+   "get_club_news",
+   "list_courses",
+   "list_players",
+   "find_player",
+   "get_player_profile",
+   "get_player_score_history",
+   "list_events",
+   "get_event_scores",
+   "get_event_rewards",
+   "list_tournaments",
+   "get_tournament_totals",
+   "list_seasons",
+   "get_event_groups"
+  ],
+  "facts": [],
+  "expect": "decline"
+ }
+]

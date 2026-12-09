@@ -2284,3 +2284,172 @@ production runs Tomcat 10.1.30 and Boot 4 needs Tomcat 11.
 - **Found, not fixed:** the website has no sign-out button, and `/logout` ends only the website
   session, not Cognito's. Workaround: `/logout`, then Cognito `/logout?client_id=…&redirect_uri=<registered callback>&response_type=code`.
   `player.component.ts:46` still sends people to `shiyuan.club` to sign in.
+
+## STEP68 — Chat voice input (PGCUI, 2026-11-19)
+
+- **What:** members can speak a question into the club assistant (both bots). The chat panel has a mic button and an `EN`/`中` button (en-US / zh-CN, simplified). It uses the browser's own speech recognition (Web Speech API). Audio goes to Google (Chrome) or Apple (Safari), never to the club server. The text fills the box; the member checks it and sends. There's no auto-send. The buttons are hidden where unsupported (Firefox). No server change.
+- **Spec and plan:** `PGCUI/docs/superpowers/specs/2026-11-19-chat-voice-input-design.md` and `PGCUI/docs/superpowers/plans/2026-11-19-chat-voice-input.md`.
+- **Branch `feature-chat-voice`** (PGCUI), 4 commits on `origin/main`:
+  - `e4ca50c8` docs: design and plan;
+  - `68f22273` speech helper;
+  - `c14d8c4e` the mic and language buttons;
+  - `1085018e` review fixes.
+- **Tests:** 53 voice and chat tests pass. In the full suite, 26 older generated specs fail, the identical set to `origin/main`, so not caused by this work. Production build passes.
+- **Final review** (fresh reviewer): 1 Critical, 2 Important, plus 1 Minor re-graded to Important. All four fixed, each with a test that failed first:
+  - the speech callbacks ran outside Angular's zone, so text didn't appear live;
+  - sending while listening refilled the box;
+  - the mic stayed on after unsubscribing;
+  - the iPhone "service-not-allowed" message now points to Dictation.
+- **Rulings:**
+  - one `EN`/`中` button instead of a two-part switch;
+  - the text box is read-only while listening.
+- **Deferred minors:**
+  - closing the panel uses stop, not abort;
+  - the language button stays enabled while listening;
+  - the mic button's aria label and pressed state both change;
+  - the "listening…" line has no `role=status`.
+- **Deployed 2026-11-20 ~03:40 UTC** from PGCUI `feature-chat-voice` (`1085018e`, not pushed yet). PGCServer's code is identical to `feature-boot-3.5`.
+  - DB backup `db-dump/pgc-20261119-223904-server-backup.sql.gz` (16 tables, completed).
+  - Old WAR archived as `ROOT.war.11192026_2239`. New WAR 133 MB, bundle `main.3155b13fbc83b580.js`.
+  - Checks: home 200 with the new bundle; tomcat, pgc-mcp and nginx active; 0 SEVERE/ERROR lines; `/webapi/chat/history` and `/mcp` → 401 anonymous.
+  - Rollback: the archived WAR.
+- **Not yet:** the owner's try in Chrome and on iPhone; push and PR for `feature-chat-voice`.
+
+## STEP69 — RAG lab started: plan written, Stage 1 (embeddings) done (2026-12-02)
+- **New project `PGCRagLab`** (local git repo, no remote, nothing committed yet): Spring AI 1.1.8 on Boot 3.5.16,
+  the same versions as PGCServer; beans built by hand. Plan: `PGCRagLab/LEARNING-PLAN.md`, 7 stages
+  (embeddings → ingestion → retrieve-and-answer → evaluation → pgvector → `search_club_rules` tool → optional production).
+- **bge-m3 pulled** into the local Ollama 0.40.19 (1.2 GB).
+- **Stage 1:** `Embeddings` (bge-m3 via `OllamaEmbeddingModel`, cosine written by hand) and `Stage1EmbeddingsTest`,
+  6 tests pass. Findings: 1024 dimensions, every vector has length 1.0; the 8421 question finds the 8421 rule
+  (0.77, next 0.53); "holiday celebration" finds the Christmas party with no shared words (0.52, next 0.36);
+  "老鹰球" is nearer the English eagle sentence (0.50) than the party (0.35); unrelated sentences still score
+  0.3–0.5, so ranking matters more than absolute scores.
+
+## STEP70 — RAG lab Stage 2 (ingestion) done (2026-12-02)
+- **Corpus** (`PGCRagLab/corpus/`): `team-play-rules.md` (recovered from the text written into the Claude Doc;
+  re-export it if the doc was edited since), `game-rules.md` (the website's Game Rules page, mostly Chinese),
+  `admin-manual.md` (copy of USER_MANUAL_EVENT_GAME.md). No member data.
+- **Finding:** Spring AI 1.1.8's `MarkdownDocumentReader` moves headings into metadata, and any paragraph with
+  inline code or a blockquote becomes a chunk with no heading (7 of 34 in the manual; Steps B, C, E, F, G lost
+  their headings). Metadata is never embedded (`embed(doc)` = `embed(text)`, cosine 1.0000).
+- **Fix:** `Corpus.headingSections`, our own splitter: one chunk per heading, text starts with the breadcrumb,
+  code fences respected, table of contents skipped.
+- **Measured** (7 questions, answer phrase in top 3 / ranked #1 / chars sent per question):
+  tiny fixed 40 tokens 3/1/325 · big fixed 800 tokens 7/6/6562 · Spring AI reader 5/3/1458 ·
+  headings + breadcrumb 7/6/1484. Same accuracy as the big chunks with 4.4× less text.
+  English questions found Chinese rules (双标准杆, 慢速组) at #1.
+- Saved store: 48 chunks embed in ~2.6 s, load from `store/` in ~70 ms. `Stage2IngestionTest`: 4 tests pass.
+
+## STEP71 — RAG lab Stage 3 (retrieve, then answer) built; run on the local model (2026-12-03)
+- **Added:** `Models` (gemma3:4b on Ollama by default; `-Dlab.model=claude` for claude-sonnet-5-5, built like
+  PGCServer's `SpringAiModels`, key only from `ANTHROPIC_API_KEY`), `RulesAnswerer` (RAG by hand: top 4 chunks,
+  numbered sources, cite [n], exact "The club rules don't cover that." when silent), `Stage3AnswerTest` (6 tests,
+  including Spring AI's `QuestionAnswerAdvisor`).
+- **Key not set** on the laptop yet, and the owner is in China until 12/15, where the Anthropic API may not be
+  reachable, so Stage 3 ran on gemma3:4b only.
+- **Result on gemma3:4b: 4 of 6 pass.** Retrieval was right for every question. Failures are generation:
+  "What is the penalty for a lost ball?" answered correctly but in Chinese; "每个洞最多可以打几杆？" answered
+  "一杆 [4]" (wrong; the retrieved #1 source says 双标准杆; it cited the penalty rule). Rangefinder correctly
+  refused. Repeating the instructions after the question changed nothing, so it was removed.
+- **Advisor:** `QuestionAnswerAdvisor` retrieved the same chunks and answered correctly, but without citations:
+  its default prompt doesn't ask for them.
+- **Open:** run `mvn test -Dtest=Stage3AnswerTest -Dlab.model=claude` once the key is set and the API reachable;
+  the two failing tests are expected to pass on Claude (not yet verified).
+
+## STEP72 — RAG lab Stage 3 on Claude: 6/6 (2026-12-03)
+- Owner set a separate lab key (`ANTHROPIC_API_KEY` in `~/.zshrc`; not the production key). The API was reachable.
+- **Fix:** `temperature` removed from the Claude options; claude-sonnet-5-5 rejects it with HTTP 400
+  ("`temperature` is deprecated for this model"). PGCServer never set it.
+- **Prompt finding:** both models answered the English lost-ball question in Chinese, so the cause was the prompt,
+  not the model. Rewritten language rule ("write the answer in the language the question is written in ... translate
+  what they say"). Side effect: gemma3:4b now answers 每个洞最多可以打几杆 correctly (双标准杆).
+- **Grader finding:** Claude's "one penalty stroke" failed a check that only accepted "one stroke"; the check now
+  accepts any wording (regex). Lesson for Stage 4: exact-text graders misjudge correct LLM answers.
+- **Result:** Claude Sonnet 5.5 6/6; gemma3:4b 5/6 (still answers the English lost-ball question in Chinese).
+
+## STEP73 — RAG lab Stage 4 (evaluation) done (2026-12-03)
+- **Dataset** `PGCRagLab/eval/questions.json`: 23 questions (19 answerable, 4 not; 5 in Chinese); each has the
+  answering section and fact patterns.
+- **Retrieval eval** (free, no LLM), scored by content overlap with the answering section, top-1 / top-3 / top-5:
+  tiny fixed 32/79/89% · big fixed 47/79/95% · Spring AI reader 47/68/79% · headings + breadcrumb 74/95/100%.
+  Grader bugs found and fixed on the way: matching on breadcrumb metadata scored every other strategy 0%;
+  matching with breadcrumbs left in scored 100% (shared "PGC Team Play Rules > High-Low" prefix).
+- **Answer eval**: correct (facts / refusal), language, citation, groundedness (LLM judge), time, tokens; report
+  per run in `eval-results/`, regression gate against `baseline-<model>.json`.
+- **Judge**: Spring AI's `FactCheckingEvaluator` passes only an exact "yes" reply; Claude explains and then
+  writes "**yes**", so it failed 18/19 good answers. Replaced by `GroundednessJudge` (VERDICT line + reason),
+  calibrated on 3 known answers (`Stage4JudgeCalibrationTest`, 3/3).
+- **Empty replies**: Claude sometimes thinks first; Spring AI returns the thinking block as the first generation
+  and `getResult()` gave "" (1 answer, 3 judge replies). Lab now reads all generations (`Models.text`), as
+  PGCServer's `SpringAiChatAssistant` already does, so production is not affected.
+- **Baseline (Claude)**: 22/23; gr-6 answered an English question in Chinese, gr-4 narrated the language rule.
+- **Change tested**: the code picks the answer language and states it after the question; system prompt says
+  never to comment on the instructions. **Claude 23/23** on every measure, 40 s vs 56 s, 2,407 vs 2,941 output
+  tokens. Promoted to the baseline.
+- **Same change on gemma3:4b**: Stage 3 5/6 → 4/6 (max strokes now "两杆" instead of 双标准杆). Kept the
+  change: Claude is the target for Stage 6. Citation check now also accepts "[1, 2]".
+
+## STEP74 — RAG lab Stage 5 (pgvector) and the update exercise done (2026-12-03)
+- **pgvector**: PostgreSQL 17.12 + pgvector 0.8.7 in Docker (`PGCRagLab/docker-compose.yml`, 127.0.0.1:5433, named
+  volume). `PgStore` builds `PgVectorStore` by hand (cosine, HNSW, 1024 dims); `afterPropertiesSet()` must be called
+  by hand or the table is never created. Writes are `INSERT ... ON CONFLICT (id) DO UPDATE`.
+- **Migration check**: retrieval scores identical to the in-memory store (74/95/100%, MRR 0.74/0.82/0.84).
+  Reopened store: 48 rows, only the question embedded. `source == 'team-play-rules.md'` filter runs in SQL.
+- **Stable IDs**: `Corpus.headingSections` now gives each chunk a UUID from file + breadcrumb and a `hash` of its text.
+- **Update exercise** (Game Rules v2: max strokes double par → triple bogey, GIMME removed, rangefinder rule added):
+  - trap (random IDs, no delete): 13 → 26 rows; old and new max-strokes rules both in the top 3.
+  - replace whole file in one transaction: 13 embedded, old rule gone.
+  - sync only what changed: unchanged 11, changed 1, added 1, removed 1; 2 embedded; same table as replace.
+  - Claude then answers "par plus three strokes (a triple bogey)" and "rangefinders are allowed ... not the slope
+    function". `Stage5PgVectorTest` 4/4, `Stage5UpdateTest` 4/4; Stages 1, 2, 4 retrieval unchanged.
+
+## STEP75 — RAG Stage 6: search_club_rules in the Spring AI club assistant, tried locally (2026-12-07)
+- **Embedding model**: switched to Voyage (owner signed up; key in `~/.zshrc` as `VOYAGE_API_KEY`, never in git).
+  The server can't run Ollama, so the laptop now matches what production would run. `Stage6VoyageCompareTest`
+  (48 chunks, 19 answerable questions), hit@1 / hit@3 / MRR: **voyage-4 95% / 100% / 0.96**; bge-m3 74/95/0.82;
+  voyage-4-large 79/100/0.88; voyage-4-lite 74/100/0.84; voyage-multilingual-2 63/95/0.79. Two calls per model.
+- **Lab export**: `Stage6ExportStoreTest` → `PGCRagLab/store/club-rules.json` (team-play + game rules only,
+  22 chunks, 1024-dim, one Voyage call, 2,510 tokens). Admin manual left out.
+- **PGCServer** (branch `feature-rag-club-rules`, local only, not pushed; spec and plan in
+  `docs/superpowers/{specs,plans}/2026-12-07-search-club-rules*`):
+  `VoyageEmbeddingModel` (RestClient, query/document input types, 10 s timeouts, no retry, status-only errors),
+  `ClubRulesSearch` + `search_club_rules` tool (top 4 sections, numbered; failure → "Rule search is unavailable
+  right now."; startup fails on a missing, empty or wrong-size store), offered after the MCP tools with the
+  deadline check, plus one system-prompt line. Off unless `pgc.chat.rules.store-file` is set: production unchanged.
+- **Tests**: chat 143/143; full suite 293/294 (`contextLoads` pre-existing: default profile's DB password vs local
+  MySQL). Fresh whole-branch review: no Critical/Important; one Minor re-graded and fixed (store size check).
+- **Local try**: the birdie question ("How many 8421 points is a birdie worth, and how many birdies did I make
+  this season?") used both `search_club_rules` and `get_player_score_history` (owner confirmed); ~20k input
+  tokens, ~$0.04-0.05 per question. Stage 6 "done when" met (question changed: "who had the most birdies" needs
+  one call per member, over the 5-call limit).
+- **Local run gotcha**: the local profile reads `PGC_CHAT_ANTHROPIC_API_KEY`, not `ANTHROPIC_API_KEY`; without it
+  the chat says "can't answer right now" (log: "Claude API key is not configured").
+- **Stage 7 path**: copy the store file, add the Voyage key and the absolute store path to
+  `/etc/pgc/chatbot.properties`, back up, deploy with the owner's go-ahead.
+
+## STEP76 — Agent eval for the Spring AI club assistant (2026-12-07)
+- **What**: measures the assistant as an agent: right tools called, forbidden tools avoided, facts, language,
+  cost. Branch `feature-agent-eval` (local; spec and plan in `docs/superpowers/{specs,plans}/2026-12-07-agent-eval*`).
+- **Production change (one)**: `ChatUsage` records the tools that actually ran; the Spring AI chat reply carries
+  them as `tools` and the summary log line shows `tools=[...]`. Refusals and the classic assistant unchanged.
+- **Main eval** (`AgentEvalTest`, tag `eval`, skipped by plain `mvn test`; run with
+  `mvn test -Deval.exclude= -Dgroups=eval -Dtest=AgentEvalTest`): 20 questions through the real assistant, Claude
+  and rules search against `EvalMcpServer` (the real 14 member tools exported from PGCSpringMCP 932efd1 + a fictional
+  club, "Sam Rivera" = player 101 with 7 birdies). Baseline run 2: **20/20**, tool choice 20/20, $0.34. Gate: fail if
+  passing questions drop more than 1, or a new forbidden-tool call. Tool choice was right in all 60 question runs.
+- **Voyage free tier**: ~3 requests/minute without a payment method (burst: 200 429 429 429 429). Owner chose to pace
+  the eval (35 s between rules searches, waits only between questions) rather than add a card. Production keeps the
+  limit: settle in Stage 7.
+- **Graders need checking too**: a fresh review found crashed answers, "rule search is down" answers and undeclined
+  off-topic answers could pass, and the fact "8" matched "8421" from the question. Fixed test-first; re-grading the
+  saved runs: run 1 really 14/20 (not 17), baseline still 20/20.
+- **Live check** (`LiveAgentCheckTest`, 5 read-only questions through the local server with `PGC_EVAL_SESSION`,
+  as the owner = admin; any `admin_` call fails; reports in gitignored `eval-results/live/`): first run 2/5 (an
+  off-topic question called 3 tools; the assistant didn't know the owner's player; one Voyage 429), final run **5/5**.
+- **Player link**: members are linked by Cognito email = player email. Cognito sends the email (no `email` scope
+  needed). Locally only 2 of 121 players had an email and the owner's sign-in email matched none; owner's local
+  player 1000 now has the sign-in email (local DB only, production unchanged; owner: "don't worry about other players").
+- **Observed**: twice a question needing no data ("hi", the sushi question with chat history) made Claude call
+  tools first. Not caught by the fixed eval (no history); a prompt tweak could address it later.
+- **Local gotcha**: dev-tools restarts the app when a class changes, which ends sessions: re-copy `JSESSIONID`.

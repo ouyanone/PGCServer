@@ -1,0 +1,36 @@
+{
+ "events": [
+  {
+   "eventId": 2003,
+   "name": "Winter Scramble",
+   "date": "2026-12-13",
+   "status": "upcoming",
+   "course": "Cranbury Golf Club",
+   "season": "2026"
+  },
+  {
+   "eventId": 2002,
+   "name": "Summer Cup Round 1",
+   "date": "2026-07-11",
+   "status": "completed",
+   "course": "Cranbury Golf Club",
+   "season": "2026"
+  },
+  {
+   "eventId": 2001,
+   "name": "Spring Classic",
+   "date": "2026-04-18",
+   "status": "completed",
+   "course": "Bunker Hill Golf Course",
+   "season": "2026"
+  },
+  {
+   "eventId": 2000,
+   "name": "Season Opener",
+   "date": "2026-03-28",
+   "status": "completed",
+   "course": "Bunker Hill Golf Course",
+   "season": "2026"
+  }
+ ]
+}
