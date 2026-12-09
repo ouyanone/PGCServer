@@ -130,7 +130,7 @@ class ScoreHistoryServiceImplTest {
 
     private void givenRounds(List<PlayerScore> rounds) {
         when(playerRepository.findById(PLAYER_ID)).thenReturn(Optional.of(player()));
-        when(playerScoreRepository.findHistoryForPlayer(eq(PLAYER_ID), anyList())).thenReturn(rounds);
+        when(playerScoreRepository.findHistoryForPlayer(eq(PLAYER_ID), anyList(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(rounds);
         when(seasonRepository.findCurrentSeason(any())).thenReturn(season(3L, "2026"));
     }
 
@@ -208,7 +208,7 @@ class ScoreHistoryServiceImplTest {
         service.getHistory(PLAYER_ID);
 
         // Archived events still count as played, matching the handicap rule.
-        verify(playerScoreRepository).findHistoryForPlayer(PLAYER_ID, List.of("FINISHED", "CLOSED"));
+        verify(playerScoreRepository).findHistoryForPlayer(PLAYER_ID, List.of("FINISHED", "CLOSED"), false);
     }
 
     // ── negative ─────────────────────────────────────────────────────────────
@@ -305,5 +305,41 @@ class ScoreHistoryServiceImplTest {
 
         assertNull(r.getSeasonId());
         assertEquals(86, r.getGross());
+    }
+
+    // ── practice games (design 2026-12-09) ───────────────────────────────────
+
+    @Test
+    void history_hidesPracticeByDefault() {
+        givenRounds(List.of());
+        service.getHistory(PLAYER_ID);
+        verify(playerScoreRepository).findHistoryForPlayer(PLAYER_ID, List.of("FINISHED", "CLOSED"), false);
+    }
+
+    @Test
+    void history_showsPracticeWhenAsked_withType() {
+        PlayerScore practice = round("2026-06-01", 85, new int[18], null);
+        practice.getTee().getEvent().setEventType("PRACTICE");
+        givenRounds(List.of(practice));
+
+        PlayerScoreHistory h = service.getHistory(PLAYER_ID, true);
+
+        verify(playerScoreRepository).findHistoryForPlayer(PLAYER_ID, List.of("FINISHED", "CLOSED"), true);
+        org.assertj.core.api.Assertions.assertThat(h.getRounds().get(0).getEventType()).isEqualTo("PRACTICE");
+    }
+
+    @Test
+    void historyQuery_filtersPracticeUnlessAsked() throws Exception {
+        String q = PlayerScoreRepository.class.getMethod("findHistoryForPlayer", Long.class, List.class, boolean.class)
+                .getAnnotation(org.springframework.data.jpa.repository.Query.class).value();
+        org.assertj.core.api.Assertions.assertThat(q).contains(":includePractice").contains("'PRACTICE'");
+    }
+
+    @Test
+    void handicapQuery_excludesPractice() throws Exception {
+        String q = PlayerScoreRepository.class.getMethod("findRecentDifferentials", Long.class, List.class,
+                org.springframework.data.domain.Pageable.class)
+                .getAnnotation(org.springframework.data.jpa.repository.Query.class).value();
+        org.assertj.core.api.Assertions.assertThat(q).contains("eventType <> 'PRACTICE'");
     }
 }

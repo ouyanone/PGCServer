@@ -26,7 +26,9 @@ import com.shiyuan.dao.entity.db.Season;
 import com.shiyuan.dao.repository.CourseRepository;
 import com.shiyuan.dao.repository.SeasonRepository;
 import com.shiyuan.service.EventNotFoundException;
+import com.shiyuan.service.EventLifecycleService;
 import com.shiyuan.service.EventService;
+import com.shiyuan.service.EventTypes;
 import com.shiyuan.service.HandicapService;
 
 @RestController
@@ -46,8 +48,12 @@ public class EventController extends BaseController {
     @Autowired
     HandicapService handicapService;
 
-    /** Statuses that mean the round has been played out. */
-    private static final List<String> PLAYED_STATUSES = List.of("FINISHED", "CLOSED");
+    @Autowired
+    EventLifecycleService eventLifecycle;
+
+    @Autowired
+    com.shiyuan.service.PointsService pointsService;
+
 
     /** A missing event is a 404, not a 500 leaking out of the persistence layer. */
     @ExceptionHandler(EventNotFoundException.class)
@@ -55,20 +61,7 @@ public class EventController extends BaseController {
         return new ResponseEntity<Object>(ex.getMessage(), HttpStatus.NOT_FOUND);
     }
 
-    private boolean isPlayed(String status) {
-        return status != null && PLAYED_STATUSES.stream().anyMatch(s -> s.equalsIgnoreCase(status));
-    }
 
-    /**
-     * Recalculate rolling handicaps when an event first becomes played out. FINISHED to
-     * CLOSED is not a transition worth acting on — the qualifying round set is unchanged.
-     */
-    private void recalculateHandicapsIfNowPlayed(Long eventId, String previousStatus, String newStatus) {
-        if (isPlayed(newStatus) && !isPlayed(previousStatus)) {
-            int updated = handicapService.recalculateForEvent(eventId);
-            log.info("Event {} reached {}; recalculated handicaps for {} player(s)", eventId, newStatus, updated);
-        }
-    }
 
     @PostMapping(path = "/webapi/admin/game/grouping", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Object> createEventGroup(@RequestBody EventGroup eventGroup, @AuthenticationPrincipal OidcUser principal) throws Exception {
@@ -135,6 +128,12 @@ public class EventController extends BaseController {
     public ResponseEntity<Event> createEvent(@RequestBody Event event, @AuthenticationPrincipal OidcUser principal) throws Exception {
         checkPrincipal(principal);
         event.setId(null);
+        EventTypes.normalise(event);
+        try {
+            EventTypes.validate(event.getEventType(), event.getPointMultiple());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().header("X-Error", e.getMessage()).build();
+        }
         Event saved = eventService.saveEvent(event);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
@@ -145,11 +144,21 @@ public class EventController extends BaseController {
         // Read the previous status first: this is the path the Edit dialog uses to set
         // FINISHED, so it is where the handicap recalculation has to hang.
         Event existing = eventService.getEventById(String.valueOf(id));
-        String previousStatus = existing != null ? existing.getStatus() : null;
+        EventLifecycleService.Snapshot before = EventLifecycleService.Snapshot.of(existing, pointsService.latestBegunSeasonId());
+
+        // A request without the Cup fields (an older client) keeps the stored ones.
+        if (event.getEventType() == null && existing != null) event.setEventType(existing.getEventType());
+        if (event.getPointMultiple() == null && existing != null) event.setPointMultiple(existing.getPointMultiple());
+        EventTypes.normalise(event);
+        try {
+            EventTypes.validate(event.getEventType(), event.getPointMultiple());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().header("X-Error", e.getMessage()).build();
+        }
 
         event.setId(id);
         Event saved = eventService.saveEvent(event);
-        recalculateHandicapsIfNowPlayed(id, previousStatus, saved.getStatus());
+        eventLifecycle.afterChange(before, saved);
         return ResponseEntity.ok(saved);
     }
 
@@ -159,16 +168,11 @@ public class EventController extends BaseController {
                                                   @AuthenticationPrincipal OidcUser principal) throws Exception {
         checkPrincipal(principal);
         Event event = eventService.getEventById(String.valueOf(id));
-        String previousStatus = event.getStatus();
-        String newStatus = body.get("status");
-        event.setStatus(newStatus);
-        eventService.saveEvent(event);
-        // On any transition into STARTED, snapshot each player's current pgc_handicap
-        // into their player_score row (entry_pgc_handicap).
-        if ("STARTED".equalsIgnoreCase(newStatus)) {
-            eventService.copyPgcHandicapToScores(id);
-        }
-        recalculateHandicapsIfNowPlayed(id, previousStatus, newStatus);
+        EventLifecycleService.Snapshot before = EventLifecycleService.Snapshot.of(event, pointsService.latestBegunSeasonId());
+        event.setStatus(body.get("status"));
+        Event saved = eventService.saveEvent(event);
+        // Handicap snapshot on STARTED, new-season reset, handicaps and Cup points on FINISHED.
+        eventLifecycle.afterChange(before, saved);
         return ResponseEntity.ok().build();
     }
 

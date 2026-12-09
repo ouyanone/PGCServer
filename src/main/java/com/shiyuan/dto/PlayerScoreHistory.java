@@ -74,6 +74,8 @@ public class PlayerScoreHistory {
 
         private Long eventId;
         private String eventName;
+        /** REGULAR, PLAYOFF or PRACTICE, so the page can label practice rounds. */
+        private String eventType;
         private LocalDate eventDate;
         private String clubName;
         private String courseName;
@@ -100,6 +102,14 @@ public class PlayerScoreHistory {
 
         public Long getEventId() { return eventId; }
         public void setEventId(Long v) { eventId = v; }
+
+        public String getEventType() {
+            return eventType;
+        }
+
+        public void setEventType(String eventType) {
+            this.eventType = eventType;
+        }
 
         public String getEventName() { return eventName; }
         public void setEventName(String v) { eventName = v; }

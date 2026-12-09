@@ -27,4 +27,12 @@ public interface EventRepository extends CrudRepository<Event, Long>{
 
 	@Query("SELECT e FROM Event e WHERE e.season.id = ?1 AND e.status IN ?2")
 	List<Event> findBySeasonIdAndStatusIn(Long seasonId, List<String> statuses);
+
+	/**
+	 * Non-practice events in the given statuses, newest season first: the first one's season is the active
+	 * PGC Cup season (the season whose first event was started most recently).
+	 */
+	@Query("SELECT e FROM Event e WHERE e.eventType <> 'PRACTICE' AND e.status IN ?1 "
+			+ "ORDER BY e.season.start DESC, e.eventDate DESC, e.id DESC")
+	List<Event> findCupEventsNewestSeasonFirst(List<String> statuses);
 }

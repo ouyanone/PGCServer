@@ -3,6 +3,8 @@ package com.shiyuan.service.impl;
 import com.shiyuan.dao.entity.db.*;
 import com.shiyuan.dao.repository.*;
 import com.shiyuan.dto.EventScoreDetail;
+import com.shiyuan.service.CupPointsCalculator;
+import com.shiyuan.service.EventTypes;
 import com.shiyuan.service.PointsService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -10,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Date;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -21,93 +24,104 @@ public class PointsServiceImpl implements PointsService {
     @Autowired private PlayerRepository playerRepository;
     @Autowired private SeasonRepository seasonRepository;
     @Autowired private RewardRepository rewardRepository;
+    @Autowired private SeasonPointsRepository seasonPointsRepository;
+
+    /** Statuses after which an event's scores count for Cup points. */
+    private static final List<String> PLAYED = List.of("FINISHED", "CLOSED");
+    /** Statuses that mark a season as begun (its first Cup event has been started). */
+    private static final List<String> BEGUN = List.of("STARTED", "FINISHED", "CLOSED");
 
     @Override
     @Transactional
     public void calculateCurrentSeasonPoints() {
-        Season currentSeason = seasonRepository.findCurrentSeason(Date.valueOf(LocalDate.now()));
-        if (currentSeason == null) return;
-
-        List<Event> events = eventRepository.findBySeasonIdAndStatusIn(
-                currentSeason.getId(), List.of("FINISHED", "CLOSED"));
-
-        // Build points map in memory from PlayerScore data — avoids re-querying
-        // event_player within the same transaction (Hibernate flush timing issue)
-        Map<Long, List<Integer>> pointsByPlayer = new HashMap<>();
-
-        for (Event event : events) {
-            Map<Long, Integer> eventPoints = calculateAndSaveEventPoints(event);
-            for (Map.Entry<Long, Integer> entry : eventPoints.entrySet()) {
-                pointsByPlayer
-                        .computeIfAbsent(entry.getKey(), k -> new ArrayList<>())
-                        .add(entry.getValue());
-            }
-        }
-
-        // Write totals directly to DB via @Modifying query — bypasses entity cache
-        List<Player> activePlayers = playerRepository.findByIsActiveTrueOrderByPgcPointsDesc();
-        for (Player player : activePlayers) {
-            List<Integer> pts = pointsByPlayer.getOrDefault(player.getId(), Collections.emptyList());
-            int total = pts.stream()
-                    .sorted(Comparator.reverseOrder())
-                    .limit(3)
-                    .mapToInt(Integer::intValue)
-                    .sum();
-            playerRepository.updatePgcPoints(player.getId(), total);
+        Long seasonId = activeSeasonId();
+        if (seasonId != null) {
+            recalculateSeason(seasonId);
         }
     }
 
-    private Map<Long, Integer> calculateAndSaveEventPoints(Event event) {
-        Map<Long, Integer> eventPoints = new HashMap<>();
+    @Override
+    @Transactional
+    public void recalculateSeason(Long seasonId) {
+        if (seasonId == null) {
+            return;
+        }
+        Map<Long, Integer> totals = calculateSeason(seasonId);
+        if (seasonId.equals(activeSeasonId())) {
+            // Write totals directly via @Modifying query (bypasses the entity cache); 0 for active players
+            // without a result this season.
+            for (Player player : playerRepository.findByIsActiveTrueOrderByPgcPointsDesc()) {
+                playerRepository.updatePgcPoints(player.getId(), totals.getOrDefault(player.getId(), 0));
+            }
+        } else if (seasonPointsRepository.existsBySeasonId(seasonId)) {
+            writeStandings(seasonId, totals);
+        }
+    }
 
-        List<PlayerScore> scores = playerScoreRepository.getPlayerScoreForEvent(event.getId());
-        List<PlayerScore> valid = scores.stream()
-                .filter(s -> s.getScore() != null && s.getScore() > 0)
-                .sorted(scoreComparator())
-                .collect(Collectors.toList());
+    @Override
+    public Long activeSeasonId() {
+        Long begun = latestBegunSeasonId();
+        if (begun != null) {
+            return begun;
+        }
+        Season today = seasonRepository.findCurrentSeason(Date.valueOf(LocalDate.now()));
+        return today == null ? null : today.getId();
+    }
 
-        // Assign points respecting ties: tied players share the higher rank's points,
-        // and the next player skips the consumed ranks.
+    @Override
+    public Long latestBegunSeasonId() {
+        List<Event> begun = eventRepository.findCupEventsNewestSeasonFirst(BEGUN);
+        if (begun != null && !begun.isEmpty() && begun.get(0).getSeason() != null) {
+            return begun.get(0).getSeason().getId();
+        }
+        return null;
+    }
+
+    @Override
+    @Transactional
+    public void saveSeasonStandings(Long seasonId) {
+        writeStandings(seasonId, calculateSeason(seasonId));
+    }
+
+    /** Every finished event's points saved on its scores (game_point); returns the season totals by player. */
+    private Map<Long, Integer> calculateSeason(Long seasonId) {
+        List<CupPointsCalculator.EventResult> results = new ArrayList<>();
+        for (Event event : eventRepository.findBySeasonIdAndStatusIn(seasonId, PLAYED)) {
+            int multiple = EventTypes.isPractice(event) || event.getPointMultiple() == null ? 0 : event.getPointMultiple();
+            List<PlayerScore> scores = playerScoreRepository.getPlayerScoreForEvent(event.getId());
+            Map<Long, Integer> points = CupPointsCalculator.eventPoints(scores, multiple);
+            for (PlayerScore ps : scores) {
+                if (ps.getScore() != null && ps.getScore() > 0 && ps.getPlayer() != null) {
+                    ps.setGamePoint(points.getOrDefault(ps.getPlayer().getId(), 0));
+                    playerScoreRepository.save(ps);
+                }
+            }
+            results.add(new CupPointsCalculator.EventResult(event.getId(), event.getEventType(), multiple, scores));
+        }
+        return CupPointsCalculator.seasonTotals(results);
+    }
+
+    /** Replaces a season's saved standings: active players with points above 0, ranks shared on ties (1, 1, 3). */
+    private void writeStandings(Long seasonId, Map<Long, Integer> totals) {
+        List<long[]> rows = new ArrayList<>();
+        for (Player player : playerRepository.findByIsActiveTrueOrderByPgcPointsDesc()) {
+            int points = totals.getOrDefault(player.getId(), 0);
+            if (points > 0) {
+                rows.add(new long[] {player.getId(), points});
+            }
+        }
+        rows.sort((a, b) -> Long.compare(b[1], a[1]));
+        List<SeasonPoints> standings = new ArrayList<>();
+        LocalDateTime now = LocalDateTime.now();
         int rank = 0;
-        for (int i = 0; i < valid.size(); i++) {
-            if (i > 0 && !isTied(valid.get(i - 1), valid.get(i))) {
-                rank = i;
+        for (int i = 0; i < rows.size(); i++) {
+            if (i == 0 || rows.get(i)[1] != rows.get(i - 1)[1]) {
+                rank = i + 1;
             }
-            int points = Math.max(0, 16 - rank);
-            PlayerScore ps = valid.get(i);
-            ps.setGamePoint(points);
-            playerScoreRepository.save(ps);
-            eventPoints.put(ps.getPlayer().getId(), points);
+            standings.add(new SeasonPoints(seasonId, rows.get(i)[0], (int) rows.get(i)[1], rank, now));
         }
-        return eventPoints;
-    }
-
-    private Comparator<PlayerScore> scoreComparator() {
-        return Comparator
-                .comparingInt((PlayerScore ps) -> ps.getScore())
-                .thenComparingInt(ps -> holeSum(ps.getHole10(), ps.getHole11(), ps.getHole12(),
-                        ps.getHole13(), ps.getHole14(), ps.getHole15(),
-                        ps.getHole16(), ps.getHole17(), ps.getHole18()))
-                .thenComparingInt(ps -> holeSum(ps.getHole13(), ps.getHole14(), ps.getHole15(),
-                        ps.getHole16(), ps.getHole17(), ps.getHole18()))
-                .thenComparingInt(ps -> holeSum(ps.getHole16(), ps.getHole17(), ps.getHole18()))
-                .thenComparingInt(ps -> ps.getHole18() != null ? ps.getHole18() : 0);
-    }
-
-    private boolean isTied(PlayerScore a, PlayerScore b) {
-        return a.getScore().equals(b.getScore())
-                && holeSum(a.getHole10(), a.getHole11(), a.getHole12(), a.getHole13(), a.getHole14(), a.getHole15(), a.getHole16(), a.getHole17(), a.getHole18())
-                == holeSum(b.getHole10(), b.getHole11(), b.getHole12(), b.getHole13(), b.getHole14(), b.getHole15(), b.getHole16(), b.getHole17(), b.getHole18())
-                && holeSum(a.getHole13(), a.getHole14(), a.getHole15(), a.getHole16(), a.getHole17(), a.getHole18())
-                == holeSum(b.getHole13(), b.getHole14(), b.getHole15(), b.getHole16(), b.getHole17(), b.getHole18())
-                && holeSum(a.getHole16(), a.getHole17(), a.getHole18()) == holeSum(b.getHole16(), b.getHole17(), b.getHole18())
-                && (a.getHole18() == null ? 0 : a.getHole18()) == (b.getHole18() == null ? 0 : b.getHole18());
-    }
-
-    private int holeSum(Integer... vals) {
-        int sum = 0;
-        for (Integer v : vals) if (v != null) sum += v;
-        return sum;
+        seasonPointsRepository.deleteBySeasonId(seasonId);
+        seasonPointsRepository.saveAll(standings);
     }
 
     @Override

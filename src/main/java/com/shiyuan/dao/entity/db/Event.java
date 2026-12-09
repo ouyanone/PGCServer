@@ -38,6 +38,14 @@ public class Event {
 	
 	@Column(name = "status")
 	private String status;
+
+	/** REGULAR, PLAYOFF or PRACTICE (see EventTypes). Defaults keep events created without it valid. */
+	@Column(name = "event_type", nullable = false)
+	private String eventType = "REGULAR";
+
+	/** PGC Cup points multiplier: event points = (16 - rank) x this. */
+	@Column(name = "point_multiple", nullable = false)
+	private Integer pointMultiple = 1;
 	
 	@ManyToOne
 	@JoinColumn(name="course")
@@ -59,6 +67,18 @@ public class Event {
 	@OneToMany(mappedBy="event", cascade=CascadeType.ALL, orphanRemoval=true, fetch=FetchType.EAGER)
 	private List<Tee> teeList;
 
+	public String getEventType() {
+		return eventType;
+	}
+	public void setEventType(String eventType) {
+		this.eventType = eventType;
+	}
+	public Integer getPointMultiple() {
+		return pointMultiple;
+	}
+	public void setPointMultiple(Integer pointMultiple) {
+		this.pointMultiple = pointMultiple;
+	}
 	public Long getId() {
 		return id;
 	}

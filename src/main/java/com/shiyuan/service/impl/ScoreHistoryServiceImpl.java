@@ -44,10 +44,16 @@ public class ScoreHistoryServiceImpl implements ScoreHistoryService {
     @Override
     @Transactional(readOnly = true)
     public PlayerScoreHistory getHistory(Long playerId) {
+        return getHistory(playerId, false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PlayerScoreHistory getHistory(Long playerId, boolean includePractice) {
         Player player = playerRepository.findById(playerId)
                 .orElseThrow(() -> new PlayerNotFoundException("Player " + playerId + " was not found."));
 
-        List<PlayerScore> scores = playerScoreRepository.findHistoryForPlayer(playerId, PLAYED_STATUSES);
+        List<PlayerScore> scores = playerScoreRepository.findHistoryForPlayer(playerId, PLAYED_STATUSES, includePractice);
 
         List<PlayerScoreHistory.Round> rounds = new ArrayList<>();
         for (PlayerScore ps : scores) {
@@ -103,6 +109,7 @@ public class ScoreHistoryServiceImpl implements ScoreHistoryService {
             r.setEventId(event.getId());
             r.setEventName(event.getEventName());
             r.setEventDate(event.getEventDate());
+            r.setEventType(event.getEventType());
         }
         if (course != null) {
             r.setClubName(course.getClubName());

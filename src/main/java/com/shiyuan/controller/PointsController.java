@@ -22,6 +22,16 @@ public class PointsController {
         return ResponseEntity.ok(Map.of("message", "Points calculated successfully"));
     }
 
+    /**
+     * Saves (or re-saves) one season's final standings into season_points. Normally done automatically when the
+     * next season begins; this is the admin's way to recover if that ever failed (review finding, 2026-12-09).
+     */
+    @PostMapping("/webapi/admin/points/seasons/{seasonId}/standings")
+    public ResponseEntity<Void> saveSeasonStandings(@PathVariable Long seasonId) {
+        pointsService.saveSeasonStandings(seasonId);
+        return ResponseEntity.ok().build();
+    }
+
     @GetMapping("/webapi/points/standings")
     public ResponseEntity<List<Player>> getStandings() {
         return ResponseEntity.ok(pointsService.getStandings());

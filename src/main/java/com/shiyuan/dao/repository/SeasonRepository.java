@@ -13,4 +13,8 @@ public interface SeasonRepository extends CrudRepository<Season, Long>{
 
 	@Query("SELECT s FROM Season s WHERE s.start <= ?1 AND s.end >= ?1")
 	Season findCurrentSeason(Date today);
+
+	/** Seasons that ended before the given date, latest first: the first is the previous season. */
+	@Query("SELECT s FROM Season s WHERE s.end < ?1 ORDER BY s.end DESC")
+	java.util.List<Season> findEndedBefore(Date start);
 }
