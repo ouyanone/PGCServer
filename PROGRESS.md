@@ -2471,3 +2471,23 @@ production runs Tomcat 10.1.30 and Boot 4 needs Tomcat 11.
 - **Player link fixed on production**: fresh backup `db-dump/pgc-20261209-103233-server-backup.sql.gz`, then the
   owner's player #1000 email changed to their sign-in email (one row, guarded update). "How many birdies did I make
   this season?" now answers from their score history. Deploy skill note updated (WAR ~133 MB, disk 2.5 GB free of 8 GB).
+
+## STEP78 — PGC Cup points: event types, multipliers, playoff, season reset (2026-12-09)
+- **Owner's rules**: events get `event_type` (REGULAR / PLAYOFF / PRACTICE) and `point_multiple` (defaults 1 / 3 / 0,
+  editable; PRACTICE always 0). Event points = (16 − rank) × multiplier. Season total = best 3 regular results +
+  playoff points. Practice: no points, no handicap effect, hidden in score history unless toggled. When a new
+  season's first Cup event begins, the ended season's standings are saved to `season_points` and every player's
+  points go to 0. Points recalculate automatically when an event finishes.
+- **Design / plan**: `docs/superpowers/{specs,plans}/2026-12-09-pgc-cup-points*`. Branches `feature-cup-points` in
+  PGCServer (7 commits) and PGCUI (1 commit).
+- **Server**: `CupPointsCalculator` (pure rules), `PointsServiceImpl` per season with an "active season",
+  `EventLifecycleService` (both edit paths), `EventTypes` validation (400), practice filters in the handicap and
+  score-history queries, `ddl/pgc-cup-points.sql` (two columns + `season_points`; existing events → REGULAR ×1).
+- **UI**: Type + Points multiplier in the event dialog, badges (Playoff ×3, Practice, ×N), "Show practice games".
+- **Tests**: server 379/380 (only the known contextLoads); UI 7 new pass, the 26 old failures unchanged.
+  Local run of the new calculation: standings identical (107/108; one NULL→0 the old code also writes).
+- **Review**: 1 critical (stale points written back after a practice change: ordering + flush/clear), 2 important
+  (reset could be skipped by INIT→FINISHED, season moves, practice→regular; older seasons could wipe standings)
+  fixed test-first; 7 minors deferred. Recovery endpoint: `POST /webapi/admin/points/seasons/{id}/standings`.
+- **Local gotcha**: iCloud syncs ~/Documents and created hundreds of " 2"/" 3" copies in `target/`; the duplicate
+  main classes stopped `spring-boot:run`. `mvn clean` fixed it.
