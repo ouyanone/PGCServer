@@ -2453,3 +2453,21 @@ production runs Tomcat 10.1.30 and Boot 4 needs Tomcat 11.
 - **Observed**: twice a question needing no data ("hi", the sushi question with chat history) made Claude call
   tools first. Not caught by the fixed eval (no history); a prompt tweak could address it later.
 - **Local gotcha**: dev-tools restarts the app when a class changes, which ends sessions: re-copy `JSESSIONID`.
+
+## STEP77 — RAG Stage 7: rules search live on pgcgolf.club (2026-12-09)
+- **Branches**: PGCServer `docs-step67-claude-code-mcp` → `main` (PR #10); PGCUI `feature-chat-voice` pushed and
+  merged to `main` (PR #4, voice input had only ever been deployed from the laptop). Both now deploy from `main`.
+- **Owner's choices**: Voyage voyage-4, the lab key reused for production (`VOYAGE_PROD_API_KEY`), free-tier rate
+  limit accepted (~3 searches/minute; a refused search makes the tool answer "Rule search is unavailable right now.").
+- **Backup**: `db-dump/pgc-20261209-101946-server-backup.sql.gz` (16 tables, dump completed).
+- **Server config**: `/etc/pgc/chatbot.properties` backed up as `chatbot.properties.12092026_1022`;
+  `/etc/pgc/club-rules.json` installed (root, 600; 22 chunks, 1024-dim); two settings appended
+  (`pgc.chat.rules.store-file`, `pgc.chat.rules.voyage-api-key`), key sent over stdin, never printed.
+- **Deploy**: WAR from `main` (UI 39156f2b, server 1a3fe53), 133 MB like every WAR since 2026-11-18. Old WAR
+  backed up and checksum-verified first as `ROOT.war.12092026_1026` (rollback path). Site 200 in ~5 s, clean
+  start, no key in catalina.out or the journal. A safety check blocked clearing `static/`; not needed, the new UI
+  build had the identical file list (verified with diff).
+- **Live test**: Spring AI chat answered with `tools=[search_club_rules]`, ~$0.04; owner: "all looked good".
+- **Player link fixed on production**: fresh backup `db-dump/pgc-20261209-103233-server-backup.sql.gz`, then the
+  owner's player #1000 email changed to their sign-in email (one row, guarded update). "How many birdies did I make
+  this season?" now answers from their score history. Deploy skill note updated (WAR ~133 MB, disk 2.5 GB free of 8 GB).
