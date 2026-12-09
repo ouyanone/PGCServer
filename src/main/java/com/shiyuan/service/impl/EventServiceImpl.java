@@ -126,7 +126,8 @@ public class EventServiceImpl implements EventService {
             Event existing = eventRepository.findById(event.getId()).orElse(null);
             if (existing != null) {
                 existing.setEventName(event.getEventName());
-                existing.setEventDesc(event.getEventDesc());
+                // event_desc is NOT NULL; the Edit dialog sends no description when it is empty.
+                existing.setEventDesc(event.getEventDesc() == null ? "" : event.getEventDesc());
                 existing.setEventDate(event.getEventDate());
                 existing.setStatus(event.getStatus());
                 // PGC Cup type and multiplier: a request without them (an older client) keeps the stored ones.

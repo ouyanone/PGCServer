@@ -164,4 +164,15 @@ class EventServiceImplTest {
         assertEquals("PRACTICE", saved.getEventType());
         assertEquals(0, saved.getPointMultiple());
     }
+
+    /** Production 2026-12-09: the Edit dialog sends no description when it is empty; event_desc is NOT NULL. */
+    @Test
+    void saveEvent_withoutDescription_savesEmptyNotNull() {
+        storedPlayoff().setEventDesc("old text");
+        Event update = new Event();
+        update.setId(5L);
+        update.setEventDesc(null);
+        Event saved = eventService.saveEvent(update);
+        assertEquals("", saved.getEventDesc());
+    }
 }
