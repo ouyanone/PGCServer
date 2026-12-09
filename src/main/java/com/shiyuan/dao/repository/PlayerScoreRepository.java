@@ -42,9 +42,11 @@ public interface PlayerScoreRepository extends CrudRepository<PlayerScore, Long>
 	@Query("SELECT ps FROM PlayerScore ps "
 			+ "WHERE ps.player.id = :playerId AND ps.tee.event.status IN :statuses "
 			+ "AND ps.score > 0 "
+			+ "AND (:includePractice = true OR ps.tee.event.eventType <> 'PRACTICE') "
 			+ "ORDER BY ps.tee.event.eventDate DESC, ps.tee.event.id DESC")
 	List<PlayerScore> findHistoryForPlayer(@Param("playerId") Long playerId,
-			@Param("statuses") List<String> statuses);
+			@Param("statuses") List<String> statuses,
+			@Param("includePractice") boolean includePractice);
 
 	/**
 	 * A player's round differentials, most recent first, for events that have been played.
@@ -54,6 +56,7 @@ public interface PlayerScoreRepository extends CrudRepository<PlayerScore, Long>
 	@Query("SELECT ps.currentRoundHandicap FROM PlayerScore ps "
 			+ "WHERE ps.player.id = :playerId AND ps.tee.event.status IN :statuses "
 			+ "AND ps.score > 0 AND ps.currentRoundHandicap IS NOT NULL "
+			+ "AND ps.tee.event.eventType <> 'PRACTICE' "
 			+ "ORDER BY ps.tee.event.eventDate DESC, ps.tee.event.id DESC")
 	List<Double> findRecentDifferentials(@Param("playerId") Long playerId,
 			@Param("statuses") List<String> statuses,

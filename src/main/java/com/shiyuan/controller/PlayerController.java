@@ -65,8 +65,10 @@ public class PlayerController extends BaseController {
      * Public: score information is public on this site, so no sign-in is required.
      */
     @GetMapping(path = "/webapi/players/{id}/score-history", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<PlayerScoreHistory> getScoreHistory(@PathVariable("id") Long id) {
-        return ResponseEntity.ok(scoreHistoryService.getHistory(id));
+    public ResponseEntity<PlayerScoreHistory> getScoreHistory(@PathVariable("id") Long id,
+            @org.springframework.web.bind.annotation.RequestParam(name = "includePractice", defaultValue = "false")
+            boolean includePractice) {
+        return ResponseEntity.ok(scoreHistoryService.getHistory(id, includePractice));
     }
 
     /** An unknown player is a 404, not an empty body or a 500. */
