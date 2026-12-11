@@ -1,6 +1,7 @@
 package com.shiyuan.dao.entity.db;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -18,9 +19,11 @@ public class Player {
 	private Long id;
 
 	@Column(name = "first_name")
+	@JsonProperty("fName") // Jackson 3 does not read getfName() as a getter
 	private String fName;
 
 	@Column(name = "last_name")
+	@JsonProperty("lName") // Jackson 3 does not read getlName() as a getter
 	private String lName;
 
 	@Column(name = "ghin_number")

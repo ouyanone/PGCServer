@@ -105,12 +105,12 @@ class SpringAiChatAssistantTest {
     }
 
     /**
-     * Spring AI 1.1.8 does not carry Claude's thinking blocks into the next round (spec §8). The
-     * API accepts a turn with its thinking block removed, so the loop still works; this pins that
-     * behaviour so a Spring AI upgrade that starts replaying them is noticed.
+     * Spring AI 1.1.8 dropped Claude's thinking blocks between rounds (spec §8); Spring AI 2 carries them back,
+     * signature included, ahead of the tool call, which is what the API expects. This pins the new behaviour
+     * (noticed by this test when upgrading, 2026-12-11).
      */
     @Test
-    void thinkingBlock_droppedBySpringAi_loopStillCompletes() {
+    void thinkingBlock_keptBySpringAi2_loopCompletes() {
         claude.reply(toolUse("toolu_1", "get_standings", "{\"limit\":5}",
                         "{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"sig-abc\"},", 1200, 80),
                 text("You're #7.", "end_turn", 1500, 20));
@@ -120,7 +120,8 @@ class SpringAiChatAssistantTest {
         assertThat(assistantTurn.path("role").asText()).isEqualTo("assistant");
         assertThat(list(assistantTurn.path("content")))
                 .extracting(b -> b.path("type").asText())
-                .containsExactly("tool_use");
+                .containsExactly("thinking", "tool_use");
+        assertThat(assistantTurn.path("content").get(0).path("signature").asText()).isEqualTo("sig-abc");
     }
 
     @Test
@@ -184,6 +185,17 @@ class SpringAiChatAssistantTest {
     void modelError_oneAttempt_modelUnavailable() {
         claude.status = 529;
         assertThatThrownBy(this::ask).isInstanceOf(ModelUnavailableException.class);
+        assertThat(claude.requests).hasSize(1);
+    }
+
+    /** The 20 s limit reaches the real HTTP call (not just the options object), with no retry after it. */
+    @Test
+    void readTimeoutIs20s_retriesOff() {
+        claude.delayMillis = 25_000;
+        long start = System.nanoTime();
+        assertThatThrownBy(this::ask).isInstanceOf(ModelUnavailableException.class);
+        long seconds = java.time.Duration.ofNanos(System.nanoTime() - start).toSeconds();
+        assertThat(seconds).isBetween(19L, 23L);
         assertThat(claude.requests).hasSize(1);
     }
 

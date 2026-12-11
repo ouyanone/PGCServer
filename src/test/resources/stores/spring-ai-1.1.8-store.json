@@ -1,0 +1,32 @@
+{
+  "0f6b2c1e-1111-3a4b-8c5d-000000000001" : {
+    "id" : "0f6b2c1e-1111-3a4b-8c5d-000000000001",
+    "text" : "Rules > 8421\n\nA birdie is worth 8 points.",
+    "metadata" : {
+      "hash" : "aaaaaaaaaaaaaaa1",
+      "source" : "game-rules.md",
+      "breadcrumb" : "Rules > 8421"
+    },
+    "embedding" : [ 1.0, 0.0, 0.0 ]
+  },
+  "0f6b2c1e-2222-3a4b-8c5d-000000000002" : {
+    "id" : "0f6b2c1e-2222-3a4b-8c5d-000000000002",
+    "text" : "Rules > High-Low\n\nLow ball and high ball each win a point.",
+    "metadata" : {
+      "hash" : "aaaaaaaaaaaaaaa2",
+      "source" : "game-rules.md",
+      "breadcrumb" : "Rules > High-Low"
+    },
+    "embedding" : [ 0.0, 1.0, 0.0 ]
+  },
+  "0f6b2c1e-3333-3a4b-8c5d-000000000003" : {
+    "id" : "0f6b2c1e-3333-3a4b-8c5d-000000000003",
+    "text" : "Game rules > lost ball\n\nOne penalty stroke.",
+    "metadata" : {
+      "hash" : "aaaaaaaaaaaaaaa3",
+      "source" : "game-rules.md",
+      "breadcrumb" : "Game rules > lost ball"
+    },
+    "embedding" : [ 0.0, 0.0, 1.0 ]
+  }
+}

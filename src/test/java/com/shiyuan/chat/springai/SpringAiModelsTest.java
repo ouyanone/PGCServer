@@ -23,7 +23,7 @@ class SpringAiModelsTest {
     }
 
     @Test
-    void key_buildsAnthropicModel_withToolExecutionOff() {
+    void key_buildsAnthropicModel_oneAttempt_20sPerCall() {
         SpringAiModels models = new SpringAiModels("test-key", "http://127.0.0.1:1", "claude-sonnet-5-5", 2048);
         ChatModel model = models.get();
         assertThat(model).isInstanceOf(AnthropicChatModel.class);
@@ -31,7 +31,10 @@ class SpringAiModelsTest {
         AnthropicChatOptions opts = (AnthropicChatOptions) model.getDefaultOptions();
         assertThat(opts.getModel()).isEqualTo("claude-sonnet-5-5");
         assertThat(opts.getMaxTokens()).isEqualTo(2048);
-        assertThat(opts.getInternalToolExecutionEnabled()).isFalse();
+        // Spring AI 2: no tool-execution switch (a ChatModel never runs tools); one attempt, 20 s per call.
+        assertThat(opts.getMaxRetries()).isZero();
+        assertThat(opts.getTimeout()).isEqualTo(java.time.Duration.ofSeconds(20));
+        assertThat(opts.getBaseUrl()).isEqualTo("http://127.0.0.1:1");
         assertThat(models.get()).isSameAs(model);
     }
 }

@@ -49,10 +49,10 @@ public class AnthropicModelGateway implements ModelGateway {
         List<Tool> toolParams = tools.stream().map(AnthropicModelGateway::toTool).toList();
         List<MessageParam> transcript = new ArrayList<>();
         for (ChatExchangeDto past : history) {
-            transcript.add(MessageParam.ofUser(past.question()));
-            transcript.add(MessageParam.ofAssistant(past.answer()));
+            transcript.add(userText(past.question()));
+            transcript.add(assistantText(past.answer()));
         }
-        transcript.add(MessageParam.ofUser(question));
+        transcript.add(userText(question));
         return new SdkConversation(system, toolParams, transcript);
     }
 
@@ -111,7 +111,7 @@ public class AnthropicModelGateway implements ModelGateway {
                         .isError(r.isError())
                         .build()));
             }
-            transcript.add(MessageParam.ofUserOfContentBlockParams(blocks));
+            transcript.add(userBlocks(blocks));
         }
     }
 
@@ -159,5 +159,18 @@ public class AnthropicModelGateway implements ModelGateway {
                 .description(def.description())
                 .inputSchema(schema.build())
                 .build();
+    }
+
+    // SDK 2.x (the line Spring AI 2.0.3 uses) has no MessageParam.ofUser/ofAssistant shortcuts yet.
+    private static MessageParam userText(String text) {
+        return MessageParam.builder().role(MessageParam.Role.USER).content(text).build();
+    }
+
+    private static MessageParam assistantText(String text) {
+        return MessageParam.builder().role(MessageParam.Role.ASSISTANT).content(text).build();
+    }
+
+    private static MessageParam userBlocks(java.util.List<ContentBlockParam> blocks) {
+        return MessageParam.builder().role(MessageParam.Role.USER).contentOfBlockParams(blocks).build();
     }
 }

@@ -22,6 +22,7 @@ final class FakeAnthropicServer implements AutoCloseable {
     final List<String> apiKeys = new CopyOnWriteArrayList<>();
     final Deque<String> replies = new ArrayDeque<>();
     volatile int status = 200;
+    volatile long delayMillis = 0;
     private final HttpServer http;
 
     FakeAnthropicServer() throws IOException {
@@ -29,6 +30,13 @@ final class FakeAnthropicServer implements AutoCloseable {
         http.createContext("/v1/messages", ex -> {
             requests.add(JSON.readTree(ex.getRequestBody()));
             apiKeys.add(ex.getRequestHeaders().getFirst("x-api-key"));
+            if (delayMillis > 0) {
+                try {
+                    Thread.sleep(delayMillis);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
             String reply;
             synchronized (replies) {
                 reply = replies.poll();

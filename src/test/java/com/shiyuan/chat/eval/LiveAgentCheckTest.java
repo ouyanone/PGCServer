@@ -19,12 +19,15 @@ import org.junit.jupiter.api.Test;
  *
  * <p>Run: start the local server (PROGRESS STEP75), sign in, put the JSESSIONID cookie value in PGC_EVAL_SESSION,
  * then {@code mvn test -Deval.exclude= -Dgroups=eval -Dtest=LiveAgentCheckTest}. Uses 5 of the 30 daily questions.
+ * Add {@code -Deval.chatPath=/webapi/chat} for the SDK edition: it has no rule-book tool and doesn't report tools, so
+ * only the questions that don't need the rule book run there, scored on their answers.
  */
 @Tag("eval")
 class LiveAgentCheckTest {
 
     static final Path RESULTS = Path.of("eval-results", "live"); // gitignored: real member data
     static final long PACE_SECONDS = Long.getLong("eval.paceSeconds", 35);
+    static final String CHAT_PATH = System.getProperty("eval.chatPath", LiveChatClient.PATH);
 
     private static void pause() {
         try {
@@ -39,10 +42,12 @@ class LiveAgentCheckTest {
     void liveCheck() {
         String session = System.getenv("PGC_EVAL_SESSION");
         assumeThat(session).as("PGC_EVAL_SESSION not set: live check skipped").isNotBlank();
-        LiveChatClient client = new LiveChatClient("http://localhost:8080", session);
+        LiveChatClient client = new LiveChatClient("http://localhost:8080", session, CHAT_PATH);
+        boolean springEdition = CHAT_PATH.equals(LiveChatClient.PATH);
 
         List<AgentScorer.Scored> rows = new ArrayList<>();
-        List<AgentCase> cases = AgentCase.load("eval/live-questions.json");
+        List<AgentCase> cases = AgentCase.load("eval/live-questions.json").stream()
+                .filter(c -> springEdition || !c.mustCall().contains("search_club_rules")).toList();
         for (AgentCase c : cases) {
             if (c != cases.get(0)) {
                 pause(); // Voyage's free tier: about 3 searches a minute (first live run lost live-n to a 429)
@@ -51,7 +56,7 @@ class LiveAgentCheckTest {
             LiveChatClient.Reply reply = client.ask(c.question());
             rows.add(LiveChatClient.score(c, reply, (System.nanoTime() - t0) / 1_000_000));
         }
-        String label = "live-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"));
+        String label = "live-" + (springEdition ? "spring-" : "sdk-") + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"));
         AgentReport.Summary s = AgentReport.summarise(label, rows);
         AgentReport.save(RESULTS, label, s, rows);
 
