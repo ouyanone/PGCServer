@@ -3,6 +3,8 @@ package com.shiyuan.chat.springai;
 import java.time.Duration;
 import java.util.function.Supplier;
 
+import org.springframework.ai.anthropic.AnthropicCacheOptions;
+import org.springframework.ai.anthropic.AnthropicCacheStrategy;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.model.ChatModel;
@@ -65,6 +67,9 @@ public final class SpringAiModels implements Supplier<ChatModel> {
         options.maxTokens(Math.toIntExact(maxTokens));
         options.maxRetries(0);
         options.timeout(READ_TIMEOUT);
+        // The tool list and instructions are resent on every round of a question: let Claude reuse them.
+        options.cacheOptions(AnthropicCacheOptions.builder()
+                .strategy(AnthropicCacheStrategy.SYSTEM_AND_TOOLS).build());
         return AnthropicChatModel.builder().options(options.build()).build();
     }
 }

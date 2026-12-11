@@ -104,6 +104,9 @@ class SpringAiChatAssistantRulesTest {
         assertThat(names).contains("get_standings");
         assertThat(names.get(names.size() - 1)).isEqualTo("search_club_rules");
         assertThat(system(claude.requests.get(0))).contains("call search_club_rules");
+        // Club rules differ from the standard ones (a lost ball, for one), so a rules question always checks.
+        assertThat(system(claude.requests.get(0))).contains("search_club_rules first").contains("even if")
+                .doesNotContain("general golf questions (rules");
     }
 
     @Test

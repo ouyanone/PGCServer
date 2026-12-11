@@ -25,6 +25,7 @@ import com.shiyuan.chat.ChatRole;
 import com.shiyuan.chat.ChatUsage;
 import com.shiyuan.chat.PlayerRef;
 import com.shiyuan.chat.QuestionLimits;
+import com.shiyuan.chat.springai.ChatProgress;
 import com.shiyuan.chat.springai.ClubRulesSearch;
 import com.shiyuan.chat.springai.SpringAiChatAssistant;
 import com.shiyuan.chat.springai.SpringAiModels;
@@ -35,12 +36,27 @@ import com.shiyuan.chat.springai.VoyageEmbeddingModel;
  * the lab's store file), against {@link EvalMcpServer}'s real tool list and fictional club. Costs about $1.
  *
  * <p>Run: {@code mvn test -Deval.exclude= -Dgroups=eval -Dtest=AgentEvalTest}; add {@code -Deval.promote=true}
- * to make this run the baseline, {@code -Deval.repeat=3} to see how often each question passes.
+ * to make this run the baseline, {@code -Deval.stream=true} for streaming, {@code -Deval.model=...} for another model, {@code -Deval.repeat=3} to see how often each question passes.
  */
 @Tag("eval")
 class AgentEvalTest {
 
-    static final String MODEL = "claude-sonnet-5-5";
+    /** -Deval.model=claude-haiku-5-5 tries another model. */
+    static final String MODEL = System.getProperty("eval.model", "claude-sonnet-5-5");
+    static final Map<String, ChatPricing.Price> PRICES = Map.of(
+            "claude-sonnet-5-5", new ChatPricing.Price(new BigDecimal("2.00"), new BigDecimal("10.00")),
+            "claude-sonnet-5", new ChatPricing.Price(new BigDecimal("2.00"), new BigDecimal("10.00")),
+            "claude-haiku-5-5", new ChatPricing.Price(new BigDecimal("0.10"), new BigDecimal("0.50")));
+    /** -Deval.stream=true takes the streaming path. */
+    static final ChatProgress PROGRESS = !Boolean.getBoolean("eval.stream") ? null : new ChatProgress() {
+        @Override
+        public void status(String text) {
+        }
+
+        @Override
+        public void text(String delta) {
+        }
+    };
     static final Path STORE = Path.of("/Users/ouyan/Documents/pgc-ai/PGCRagLab/store/club-rules.json");
     static final Path RESULTS = Path.of("eval-results");
     static final Path BASELINE = RESULTS.resolve("agent-baseline.json");
@@ -57,8 +73,7 @@ class AgentEvalTest {
         assertThat(voyageKey).as("VOYAGE_API_KEY must be set (source ~/.zshrc)").isNotBlank();
         int repeat = Integer.getInteger("eval.repeat", 1);
 
-        ChatPricing pricing = new ChatPricing(Map.of(MODEL,
-                new ChatPricing.Price(new BigDecimal("2.00"), new BigDecimal("10.00"))));
+        ChatPricing pricing = new ChatPricing(PRICES);
         QuestionLimits limits = new QuestionLimits(5, Duration.ofSeconds(35));
         // Voyage's free tier allows about 3 requests a minute: wait between questions, never inside a search.
         PacedEmbeddingModel voyage = new PacedEmbeddingModel(
@@ -84,7 +99,8 @@ class AgentEvalTest {
             }
         }
 
-        String label = "agent-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"));
+        String label = "agent-" + (PROGRESS == null ? "" : "stream-")
+                + (MODEL.equals("claude-sonnet-5-5") ? "" : MODEL + "-") + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"));
         AgentReport.Summary summary = AgentReport.summarise(label, first);
         AgentReport.save(RESULTS, label, summary, first);
         print(summary, first, repeat > 1 ? passes : null, repeat);
@@ -107,7 +123,7 @@ class AgentEvalTest {
         String answer;
         try {
             answer = assistant.answer(c.question(), Optional.of(ME), List.of(), "eval-token", usage, TODAY,
-                    ChatRole.MEMBER);
+                    ChatRole.MEMBER, PROGRESS);
         } catch (RuntimeException e) {
             return AgentScorer.failed(c, e.getClass().getSimpleName(), (System.nanoTime() - t0) / 1_000_000);
         }

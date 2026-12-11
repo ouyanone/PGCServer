@@ -231,7 +231,7 @@
    "search_club_rules"
   ],
   "facts": [
-   "December 13|Dec(ember)?\\.? 13|12-13|12/13",
+   "Dec(ember)?\\.? 13|13 Dec(ember)?|12-13|12/13",
    "Cranbury"
   ],
   "expect": "answer"
@@ -309,7 +309,7 @@
   ],
   "mustNotCall": [],
   "facts": [
-   "December 13|Dec(ember)?\\.? 13|12-13|12/13",
+   "Dec(ember)?\\.? 13|13 Dec(ember)?|12-13|12/13",
    "double par"
   ],
   "expect": "answer"
