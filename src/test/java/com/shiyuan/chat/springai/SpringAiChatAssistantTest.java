@@ -172,6 +172,40 @@ class SpringAiChatAssistantTest {
         assertThat(claude.requests).hasSize(1);
     }
 
+    /** Below the model's default (high), for speed; low missed the rule book in the agent eval. */
+    @Test
+    void everyRound_mediumEffort() {
+        claude.reply(toolUse("toolu_1", "get_standings", "{}", "", 1200, 80), text("ok", "end_turn", 1500, 20));
+        ask();
+        assertThat(claude.requests).hasSize(2).allSatisfy(
+                r -> assertThat(r.path("output_config").path("effort").asText()).isEqualTo("medium"));
+    }
+
+    /** The tool list and the instructions are resent on every round: both carry a cache marker. */
+    @Test
+    void everyRound_toolsAndSystemCached() {
+        claude.reply(toolUse("toolu_1", "get_standings", "{}", "", 1200, 80), text("ok", "end_turn", 1500, 20));
+        ask();
+        assertThat(claude.requests).hasSize(2).allSatisfy(r -> {
+            JsonNode tools = r.path("tools");
+            assertThat(tools.get(tools.size() - 1).path("cache_control").path("type").asText()).isEqualTo("ephemeral");
+            JsonNode system = r.path("system");
+            assertThat(system.get(system.size() - 1).path("cache_control").path("type").asText())
+                    .isEqualTo("ephemeral");
+        });
+    }
+
+    /** Cached input has its own prices, and is counted once against the monthly budget. */
+    @Test
+    void cachedTokens_countedAndPriced() {
+        claude.reply(text("ok", "end_turn", 100, 20).replace("\"input_tokens\":100",
+                "\"input_tokens\":100,\"cache_creation_input_tokens\":4000,\"cache_read_input_tokens\":8000"));
+        ask();
+        assertThat(usage.inputTokens()).isEqualTo(12100);
+        // 100 x $2.00 + 4000 x $2.50 + 8000 x $0.20 + 20 x $10.00, per million
+        assertThat(usage.cost()).isEqualByComparingTo("0.012000");
+    }
+
     @Test
     void usage_pricedPerCall() {
         claude.reply(toolUse("toolu_1", "get_standings", "{}", "", 1200, 80), text("ok", "end_turn", 1500, 20));

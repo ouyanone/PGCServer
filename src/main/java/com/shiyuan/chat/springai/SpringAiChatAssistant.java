@@ -263,7 +263,10 @@ public class SpringAiChatAssistant {
         Usage u = response.getMetadata() == null ? null : response.getMetadata().getUsage();
         long in = u == null || u.getPromptTokens() == null ? 0 : u.getPromptTokens();
         long out = u == null || u.getCompletionTokens() == null ? 0 : u.getCompletionTokens();
-        usage.add(in, out, pricing.cost(modelId, in, out));
+        // Spring AI's prompt tokens include cached input, which has its own prices.
+        long written = u == null || u.getCacheWriteInputTokens() == null ? 0 : u.getCacheWriteInputTokens();
+        long read = u == null || u.getCacheReadInputTokens() == null ? 0 : u.getCacheReadInputTokens();
+        usage.add(in, out, pricing.cost(modelId, in - written - read, written, read, out));
     }
 
     // Spring AI's Anthropic model can split one reply across several generations (text in one,
