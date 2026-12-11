@@ -172,15 +172,6 @@ class SpringAiChatAssistantTest {
         assertThat(claude.requests).hasSize(1);
     }
 
-    /** Below the model's default (high), for speed; low missed the rule book in the agent eval. */
-    @Test
-    void everyRound_mediumEffort() {
-        claude.reply(toolUse("toolu_1", "get_standings", "{}", "", 1200, 80), text("ok", "end_turn", 1500, 20));
-        ask();
-        assertThat(claude.requests).hasSize(2).allSatisfy(
-                r -> assertThat(r.path("output_config").path("effort").asText()).isEqualTo("medium"));
-    }
-
     /** The tool list and the instructions are resent on every round: both carry a cache marker. */
     @Test
     void everyRound_toolsAndSystemCached() {

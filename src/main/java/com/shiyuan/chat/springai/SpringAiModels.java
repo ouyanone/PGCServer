@@ -9,7 +9,6 @@ import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.model.ChatModel;
 
-import com.anthropic.models.messages.OutputConfig;
 import com.shiyuan.chat.ModelUnavailableException;
 
 /**
@@ -68,9 +67,6 @@ public final class SpringAiModels implements Supplier<ChatModel> {
         options.maxTokens(Math.toIntExact(maxTokens));
         options.maxRetries(0);
         options.timeout(READ_TIMEOUT);
-        // Medium, not the model's default (high), for speed. Not low: it answered a club-rules question from general
-        // golf knowledge without opening the rule book (agent eval r-5, 2026-12-11).
-        options.effort(OutputConfig.Effort.MEDIUM);
         // The tool list and instructions are resent on every round of a question: let Claude reuse them.
         options.cacheOptions(AnthropicCacheOptions.builder()
                 .strategy(AnthropicCacheStrategy.SYSTEM_AND_TOOLS).build());
