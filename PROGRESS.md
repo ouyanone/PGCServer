@@ -2509,3 +2509,25 @@ production runs Tomcat 10.1.30 and Boot 4 needs Tomcat 11.
   Result: 4.7 GB used (59%), 3.4 GB free.
 - Journal capped permanently at 250 MB: `/etc/systemd/journald.conf.d/size.conf` (`SystemMaxUse=250M`).
 - Deleted an old database dump (January 2025) from Tomcat's `webapps` folder at the owner's request.
+
+## STEP80 — Spring Boot 4.1, Spring AI 2.0, Jackson 3 and Tomcat 11 (2026-12-11)
+- **Why**: the owner wanted the latest Spring AI (2.x), which needs Spring Boot 4, which needs a Servlet 6.1
+  container (Tomcat 11). Design and plan: `docs/superpowers/specs|plans/2026-12-11-boot4-spring-ai2*`.
+- **Code** (PR #13, merged as `ec74ab6`): Boot 3.5 → 4.1.3, Spring AI 1.1.8 → 2.0.3 (Anthropic model now on the
+  official Anthropic Java SDK; still one attempt, 20 s per call), MCP client 2.x, Spring Security 7 matchers.
+- **Jackson 3 traps** found by comparing JSON against `main` on the same data, all fixed back to the old output and
+  pinned in `JsonShapeTest`: season dates came out as UTC timestamps a day early; `fName`/`lName` disappeared
+  (`getfName()` is not a getter to Jackson 3); a blank number on a form was rejected. JSON keys are now alphabetical.
+- **Tests**: 397 (only the known contextLoads fails); agent eval 20/20 (baseline 20/20, $0.33); new pins for the
+  20 s limit (fails if raised), the rule-book store written by Spring AI 1.1.8, and the security rules.
+  Live check can now target the SDK edition (`-Deval.chatPath=/webapi/chat`).
+- **Review**: fresh whole-branch review, no critical findings; the one important gap (WAR never run on a standalone
+  Tomcat 11) closed by running it on a local Tomcat 11.0.30. Two minors deferred (Jackson 2 imports in the chat
+  code arrive via the SDK; `anthropic-java` version pinned by hand).
+- **Server** (owner's go-ahead at each step): database backed up; Tomcat 11.0.30 installed beside 10.1.30
+  (checksum verified, same connector settings); the WAR was deployed from the PR branch and checked by the owner on
+  the live site before the merge; the systemd service now points at Tomcat 11 (unit backup kept). Tomcat 10.1 stays
+  installed as the rollback. Logs: access log kept 90 days, rotation rule repointed. 10.1's old `/pics` path was
+  not carried over (nothing used it).
+- **Deploy skill** now reads the Tomcat folder from the service instead of a hard-coded path.
+- **Still open**: PGCRagLab upgrade and store re-export (plan Task 7); removing Tomcat 10.1 later, on the owner's say.
