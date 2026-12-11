@@ -19,12 +19,14 @@ class LiveChatClientTest {
 
     private final HttpServer server;
     private final List<String> cookies = new ArrayList<>();
+    private final List<String> paths = new ArrayList<>();
     private volatile int status = 200;
     private volatile String reply = "{\"answer\":\"Wei Lin leads.\",\"tools\":[\"get_standings\"]}";
 
     LiveChatClientTest() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/webapi/chat/spring", exchange -> {
+        server.createContext("/webapi/chat", exchange -> { // also serves /webapi/chat/spring (prefix match)
+            paths.add(exchange.getRequestURI().getPath());
             exchange.getRequestBody().readAllBytes();
             cookies.add(exchange.getRequestHeaders().getFirst("Cookie"));
             byte[] out = reply.getBytes(StandardCharsets.UTF_8);
@@ -52,6 +54,31 @@ class LiveChatClientTest {
         assertThat(r.tools()).containsExactly("get_standings");
         assertThat(r.refusal()).isNull();
         assertThat(cookies).containsExactly("JSESSIONID=session-abc");
+    }
+
+    @Test
+    void defaultPath_isSpringEdition() {
+        client().ask("q");
+        assertThat(paths).containsExactly("/webapi/chat/spring");
+    }
+
+    /** The SDK edition: its own path, and its reply has no tool list, so only the answer can be scored. */
+    @Test
+    void sdkEdition_noToolList_scoresAnswerOnly() {
+        reply = "{\"answer\":\"Wei Lin leads with 120 points.\"}";
+        LiveChatClient sdk = new LiveChatClient("http://127.0.0.1:" + server.getAddress().getPort(), "session-abc",
+                "/webapi/chat");
+        LiveChatClient.Reply r = sdk.ask("Who leads?");
+        assertThat(paths).containsExactly("/webapi/chat");
+        assertThat(r.tools()).isNull();
+        var c = new AgentCase("l", "live", "en", "q", List.of("get_standings"), List.of("search_club_rules"),
+                List.of("120"), "answer");
+        AgentScorer.Scored s = LiveChatClient.score(c, r, 5);
+        assertThat(s.passed()).isTrue();
+        assertThat(s.missing()).isEmpty();
+        var wrongFact = new AgentCase("l", "live", "en", "q", List.of("get_standings"), List.of(), List.of("999"),
+                "answer");
+        assertThat(LiveChatClient.score(wrongFact, r, 5).passed()).isFalse();
     }
 
     @Test
