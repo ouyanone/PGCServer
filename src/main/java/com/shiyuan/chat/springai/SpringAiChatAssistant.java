@@ -7,6 +7,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -14,9 +16,11 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.MessageAggregator;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.DefaultToolCallingManager;
@@ -38,6 +42,9 @@ import com.shiyuan.chat.McpUnauthorizedException;
 import com.shiyuan.chat.McpUnavailableException;
 import com.shiyuan.chat.ModelUnavailableException;
 import com.shiyuan.chat.PlayerRef;
+
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 /**
  * The club assistant written with Spring AI: a {@link ChatModel}, the member's MCP tools as
@@ -91,14 +98,23 @@ public class SpringAiChatAssistant {
         return answer(question, me, history, accessToken, usage, today, ChatRole.MEMBER);
     }
 
+    /** Without progress reports. */
+    public String answer(String question, Optional<PlayerRef> me, List<ChatExchangeDto> history,
+                         String accessToken, ChatUsage usage, LocalDate today, ChatRole role) {
+        return answer(question, me, history, accessToken, usage, today, role, null);
+    }
+
     /**
+     * @param progress told, on the calling thread, of each lookup and each piece of Claude's text; null to have
+     *                 Claude's replies whole
      * @param usage filled in as each model call completes; spend made before a failure stays in it
      * @throws ModelUnavailableException Claude failed, is not configured, or the deadline passed
      * @throws McpUnauthorizedException  the MCP server refused the member's token
      * @throws McpUnavailableException   the MCP server failed
      */
     public String answer(String question, Optional<PlayerRef> me, List<ChatExchangeDto> history,
-                         String accessToken, ChatUsage usage, LocalDate today, ChatRole role) {
+                         String accessToken, ChatUsage usage, LocalDate today, ChatRole role,
+                         ChatProgress progress) {
         ChatModel model = models.get(); // before touching MCP: no key, no work
         QuestionLimits limits = role == ChatRole.ADMIN ? adminLimits : memberLimits;
         Instant giveUpAt = clock.instant().plus(limits.deadline());
@@ -132,7 +148,7 @@ public class SpringAiChatAssistant {
             Prompt prompt = new Prompt(messages(question, me, history, today, role, rulesTool != null), options);
             List<String> done = new ArrayList<>();
             try {
-                return loop(model, prompt, options, tools, session, usage, role, limits, giveUpAt, done);
+                return loop(model, prompt, options, tools, session, usage, role, limits, giveUpAt, done, progress);
             } catch (ModelUnavailableException | McpUnavailableException e) {
                 // As in ChatAssistant: an admin stopped after changing something is told what was
                 // done, never "try again" -- resending would repeat it.
@@ -146,11 +162,11 @@ public class SpringAiChatAssistant {
 
     private String loop(ChatModel model, Prompt prompt, ToolCallingChatOptions options, ToolCallingManager tools,
                         McpToolsSession session, ChatUsage usage, ChatRole role, QuestionLimits limits,
-                        Instant giveUpAt, List<String> done) {
+                        Instant giveUpAt, List<String> done, ChatProgress progress) {
             int toolCalls = 0;
             while (true) {
                 checkDeadline(giveUpAt, limits);
-                ChatResponse response = call(model, prompt);
+                ChatResponse response = call(model, prompt, progress);
                 record(response, usage);
 
                 String finish = finishReason(response);
@@ -168,6 +184,10 @@ public class SpringAiChatAssistant {
                 }
 
                 checkDeadline(giveUpAt, limits);
+                if (progress != null) {
+                    String tool = firstTool(response);
+                    progress.status(ChatStatus.forTool(role.mayUse(tool) ? tool : ""));
+                }
                 ToolExecutionResult result;
                 try {
                     result = tools.executeToolCalls(prompt, response);
@@ -248,15 +268,42 @@ public class SpringAiChatAssistant {
         return messages;
     }
 
-    private static ChatResponse call(ChatModel model, Prompt prompt) {
+    private static ChatResponse call(ChatModel model, Prompt prompt, ChatProgress progress) {
         try {
-            return model.call(prompt);
+            return progress == null ? model.call(prompt) : stream(model, prompt, progress);
         } catch (ModelUnavailableException e) {
             throw e;
         } catch (RuntimeException e) {
             // Spring AI's messages can echo the request; keep only the type.
             throw new ModelUnavailableException("model call failed: " + e.getClass().getSimpleName());
         }
+    }
+
+    /** Reports Claude's text as it arrives, then returns the whole reply, as {@code call} would. */
+    private static ChatResponse stream(ChatModel model, Prompt prompt, ChatProgress progress) {
+        AtomicReference<ChatResponse> whole = new AtomicReference<>();
+        // The limit is on the whole stream: text that keeps trickling in must not outrun it.
+        Flux<ChatResponse> pieces = new MessageAggregator().aggregate(model.stream(prompt), whole::set)
+                .takeUntilOther(Mono.delay(SpringAiModels.READ_TIMEOUT)
+                        .flatMap(x -> Mono.error(new TimeoutException())));
+        Usage used = null;
+        for (ChatResponse piece : pieces.toIterable()) {
+            Usage u = piece.getMetadata() == null ? null : piece.getMetadata().getUsage();
+            if (u != null && u.getPromptTokens() != null && u.getPromptTokens() > 0) {
+                used = u;
+            }
+            String text = text(piece);
+            if (!text.isEmpty()) {
+                progress.text(text);
+            }
+        }
+        ChatResponse reply = whole.get();
+        // A connection dropped midway looks like a normal end; only a finished reply says why it stopped.
+        if (reply == null || finishReason(reply).isEmpty()) {
+            throw new IllegalStateException("unfinished stream");
+        }
+        // The aggregator drops the prompt-cache counts, which the price depends on.
+        return new ChatResponse(reply.getResults(), ChatResponseMetadata.builder().usage(used).build());
     }
 
     private void record(ChatResponse response, ChatUsage usage) {
@@ -281,6 +328,11 @@ public class SpringAiChatAssistant {
             }
         }
         return text.toString();
+    }
+
+    private static String firstTool(ChatResponse response) {
+        return response.getResults().stream().flatMap(g -> g.getOutput().getToolCalls().stream())
+                .map(AssistantMessage.ToolCall::name).findFirst().orElse("");
     }
 
     private static int toolCallCount(ChatResponse response) {
