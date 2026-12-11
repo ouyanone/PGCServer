@@ -2502,3 +2502,10 @@ production runs Tomcat 10.1.30 and Boot 4 needs Tomcat 11.
 - **Fix after the deploy**: editing an event with an empty description failed with "Column 'event_desc' cannot be
   null" (the Edit dialog omits an empty description). An omitted description is now saved as empty
   (`fix-empty-event-desc`). Event 1156 "2026 season playoff" set to PLAYOFF ×3; standings unchanged.
+
+## STEP79 — Production disk cleanup (2026-12-11)
+- Disk was 5.9 GB of 8 GB used (74%). Pruned 8 archived WARs (Oct 22 – Nov 19), keeping the newest three
+  (`ROOT.war.12092026_1026`, `_1637`, `_1648`); vacuumed the systemd journal from 451 MB to 67 MB.
+  Result: 4.7 GB used (59%), 3.4 GB free.
+- Journal capped permanently at 250 MB: `/etc/systemd/journald.conf.d/size.conf` (`SystemMaxUse=250M`).
+- Deleted an old database dump (January 2025) from Tomcat's `webapps` folder at the owner's request.
