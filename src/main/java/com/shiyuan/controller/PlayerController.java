@@ -91,13 +91,13 @@ public class PlayerController extends BaseController {
         log.debug("input token=" + token);
         System.out.println("input token=" + token);
         playerService.syncHandicap(null, token.getToken());
-        return new ResponseEntity<Object>(null, HttpStatus.OK);
+        return new ResponseEntity<Object>((Object) null, HttpStatus.OK);
     }
 
     @GetMapping(path = "/webapi/player/last3score", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Object> updateLast3Score() throws Exception {
         playerService.updateLast3Score();
-        return new ResponseEntity<Object>(null, HttpStatus.OK);
+        return new ResponseEntity<Object>((Object) null, HttpStatus.OK);
     }
 
     @ResponseBody

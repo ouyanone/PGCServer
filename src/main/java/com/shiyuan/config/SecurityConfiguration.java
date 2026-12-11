@@ -17,7 +17,7 @@ import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizedCli
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -28,17 +28,17 @@ public class SecurityConfiguration {
 	@Bean
 	public WebSecurityCustomizer webSecurityCustomizer() {
 		return web -> web.ignoring().requestMatchers(
-			new AntPathRequestMatcher("/*.js"),
-			new AntPathRequestMatcher("/*.css"),
-			new AntPathRequestMatcher("/*.ico"),
-			new AntPathRequestMatcher("/*.txt"),
-			new AntPathRequestMatcher("/*.html"),
-			new AntPathRequestMatcher("/*.jpg"),
-			new AntPathRequestMatcher("/*.png"),
-			new AntPathRequestMatcher("/*.gif"),
-			new AntPathRequestMatcher("/*.woff"),
-			new AntPathRequestMatcher("/*.woff2"),
-			new AntPathRequestMatcher("/assets/**")
+			"/*.js",
+			"/*.css",
+			"/*.ico",
+			"/*.txt",
+			"/*.html",
+			"/*.jpg",
+			"/*.png",
+			"/*.gif",
+			"/*.woff",
+			"/*.woff2",
+			"/assets/**"
 		);
 	}
 
@@ -62,7 +62,7 @@ public class SecurityConfiguration {
 				.defaultAuthenticationEntryPointFor(
 					(request, response, authException) ->
 						response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized"),
-					new AntPathRequestMatcher("/webapi/**")))
+					PathPatternRequestMatcher.withDefaults().matcher("/webapi/**")))
 			// The login also asks for a token addressed to the MCP server (resource= / aud), so the
 			// club assistant can call the MCP tools as the signed-in member.
 			.oauth2Login(login -> login.authorizationEndpoint(endpoint -> endpoint

@@ -112,14 +112,21 @@ public class SpringAiChatAssistant {
             if (rulesTool != null) {
                 offered.add(new DeadlineChecked(rulesTool, () -> checkDeadline(giveUpAt, limits)));
             }
-            ToolCallingChatOptions options = ToolCallingChatOptions.builder()
+            // Spring AI 2: per-request options must be the model's own options type (the Anthropic model ignores a
+            // generic ToolCallingChatOptions), so start from its defaults (model, max tokens, timeout) and add tools.
+            ToolCallingChatOptions options = (ToolCallingChatOptions) ((ToolCallingChatOptions) model.getDefaultOptions())
+                    .mutate()
                     .toolCallbacks(offered)
-                    .internalToolExecutionEnabled(false)
                     .build();
             ToolCallingManager tools = DefaultToolCallingManager.builder()
                     .toolExecutionExceptionProcessor(session.toolErrorProcessor())
                     // A tool the model names but was not offered: answer "not available", never call it.
                     .toolCallbackResolver(NotOffered::new)
+                    // Spring AI 2: unknown names reach the resolver only with the fallback on.
+                    .resolutionFallbackEnabled(true)
+                    // Spring AI 2 adds its own call limits; this loop's limits (QuestionLimits) stay the only ones.
+                    .unlimitedCallsPerTool()
+                    .unlimitedTotalToolCalls()
                     .build();
 
             Prompt prompt = new Prompt(messages(question, me, history, today, role, rulesTool != null), options);

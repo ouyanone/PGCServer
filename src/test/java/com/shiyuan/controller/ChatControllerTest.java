@@ -24,9 +24,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OidcLoginRequestPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
@@ -59,14 +59,14 @@ class ChatControllerTest {
 
     @Autowired MockMvc mvc;
 
-    @MockBean ChatBudget budget;
-    @MockBean ChatLimits limits;
-    @MockBean PlayerResolver players;
-    @MockBean MemberTokenProvider tokens;
-    @MockBean McpGateway mcp;
-    @MockBean ChatAssistant assistant;
-    @MockBean ChatHistoryService history;
-    @MockBean McpSession session;
+    @MockitoBean ChatBudget budget;
+    @MockitoBean ChatLimits limits;
+    @MockitoBean PlayerResolver players;
+    @MockitoBean MemberTokenProvider tokens;
+    @MockitoBean McpGateway mcp;
+    @MockitoBean ChatAssistant assistant;
+    @MockitoBean ChatHistoryService history;
+    @MockitoBean McpSession session;
 
     private static OidcLoginRequestPostProcessor member(String sub) {
         return oidcLogin().idToken(t -> t.subject(sub).claim("email", "member@example.test"));

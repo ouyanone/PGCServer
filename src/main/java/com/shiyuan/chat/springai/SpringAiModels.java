@@ -1,16 +1,11 @@
 package com.shiyuan.chat.springai;
 
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.function.Supplier;
 
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
-import org.springframework.ai.anthropic.api.AnthropicApi;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.retry.support.RetryTemplate;
-import org.springframework.web.client.RestClient;
 
 import com.shiyuan.chat.ModelUnavailableException;
 
@@ -24,7 +19,6 @@ import com.shiyuan.chat.ModelUnavailableException;
 public final class SpringAiModels implements Supplier<ChatModel> {
 
     static final Duration READ_TIMEOUT = Duration.ofSeconds(20);
-    static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
 
     private final String apiKey;
     private final String baseUrl;
@@ -57,25 +51,20 @@ public final class SpringAiModels implements Supplier<ChatModel> {
     }
 
     private ChatModel build() {
-        JdkClientHttpRequestFactory http = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
-        http.setReadTimeout(READ_TIMEOUT);
-
-        AnthropicApi.Builder api = AnthropicApi.builder()
-                .apiKey(apiKey)
-                .restClientBuilder(RestClient.builder().requestFactory(http));
+        // Spring AI 2 builds on the official Anthropic Java SDK: the client's timeout and retries are set here.
+        // One attempt (no SDK retries) and 20 s per call keep a question inside its 35 s deadline and nginx's 60 s.
+        // No tool-execution switch any more: a Spring AI 2 ChatModel never runs tools itself, so the tool loop
+        // stays in SpringAiChatAssistant.
+        AnthropicChatOptions.Builder options = AnthropicChatOptions.builder();
+        options.apiKey(apiKey);
         if (baseUrl != null && !baseUrl.isBlank()) {
-            api.baseUrl(baseUrl);
+            options.baseUrl(baseUrl);
         }
-
-        return AnthropicChatModel.builder()
-                .anthropicApi(api.build())
-                .defaultOptions(AnthropicChatOptions.builder()
-                        .model(model)
-                        .maxTokens(Math.toIntExact(maxTokens))
-                        .internalToolExecutionEnabled(false)
-                        .build())
-                .retryTemplate(RetryTemplate.builder().maxAttempts(1).build())
-                .build();
+        // The SDK's Model type: Spring AI 2's generic model(String) doesn't reach the Anthropic request.
+        options.model(com.anthropic.models.messages.Model.of(model));
+        options.maxTokens(Math.toIntExact(maxTokens));
+        options.maxRetries(0);
+        options.timeout(READ_TIMEOUT);
+        return AnthropicChatModel.builder().options(options.build()).build();
     }
 }

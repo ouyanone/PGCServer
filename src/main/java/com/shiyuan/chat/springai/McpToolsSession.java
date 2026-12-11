@@ -49,7 +49,8 @@ public final class McpToolsSession implements AutoCloseable {
         HttpClientStreamableHttpTransport transport = HttpClientStreamableHttpTransport.builder(base)
                 .clientBuilder(httpBuilder)
                 .endpoint(path)
-                .customizeRequest(b -> b.header("Authorization", "Bearer " + accessToken))
+                .httpRequestCustomizer((request, method, endpoint, body, context) ->
+                        request.header("Authorization", "Bearer " + accessToken))
                 .build();
         McpSyncClient client = McpClient.sync(transport)
                 .requestTimeout(REQUEST_TIMEOUT)

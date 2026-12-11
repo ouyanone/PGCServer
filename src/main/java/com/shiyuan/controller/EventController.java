@@ -69,7 +69,7 @@ public class EventController extends BaseController {
         System.out.println("input eventGroup=" + eventGroup);
         checkPrincipal(principal);
         eventService.createEvent(eventGroup);
-        return new ResponseEntity<Object>(null, HttpStatus.OK);
+        return new ResponseEntity<Object>((Object) null, HttpStatus.OK);
     }
 
     @GetMapping(path = "/webapi/events", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -114,14 +114,14 @@ public class EventController extends BaseController {
         System.out.println("input submitScore=" + event);
         checkPrincipal(principal);
         eventService.submitScore(event);
-        return new ResponseEntity<Object>(null, HttpStatus.OK);
+        return new ResponseEntity<Object>((Object) null, HttpStatus.OK);
     }
 
     @DeleteMapping(path = "/webapi/admin/events/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Object> deleteEventsById(@PathVariable("id") String id, @AuthenticationPrincipal OidcUser principal) throws Exception {
         checkPrincipal(principal);
         eventService.deleteEventById(id);
-        return new ResponseEntity<Object>(null, HttpStatus.OK);
+        return new ResponseEntity<Object>((Object) null, HttpStatus.OK);
     }
 
     @PostMapping(path = "/webapi/admin/events", produces = MediaType.APPLICATION_JSON_VALUE)

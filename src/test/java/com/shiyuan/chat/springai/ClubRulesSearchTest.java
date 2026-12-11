@@ -96,6 +96,17 @@ class ClubRulesSearchTest {
         assertThat(embeddings.queries).containsExactly("8421 birdie");
     }
 
+    /**
+     * The store file the lab exported with Spring AI 1.1.8 (production's file today) still loads and searches after
+     * the Spring AI 2 upgrade. Fixture copies 1.1.8's on-disk layout exactly, with made-up text.
+     */
+    @Test
+    void storeFileFromSpringAi1_loads() throws Exception {
+        Path fixture = Path.of(getClass().getResource("/stores/spring-ai-1.1.8-store.json").toURI());
+        String reply = ClubRulesSearch.load(fixture, embeddings).tool().call("{\"query\":\"lost ball\"}");
+        assertThat(reply).startsWith("[1] Game rules > lost ball\n\nOne penalty stroke.").contains("[3] ");
+    }
+
     @Test
     void searchFailure_returnsUnavailable() {
         embeddings.fail = true;

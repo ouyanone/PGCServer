@@ -10,7 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 
 import com.shiyuan.dao.entity.db.Event;
 import com.shiyuan.dao.entity.db.Season;
@@ -28,10 +28,10 @@ import com.shiyuan.dto.PlayerScoreHistory;
 class JsonShapeTest {
 
     @Autowired MockMvc mvc; // forces the web layer's JSON setup to be the one under test
-    @Autowired org.springframework.http.converter.json.AbstractJackson2HttpMessageConverter converter;
+    @Autowired tools.jackson.databind.json.JsonMapper mapper; // Boot 4: the Jackson 3 mapper the web layer writes with
 
-    private String json(Object o) throws Exception {
-        return converter.getObjectMapper().writeValueAsString(o);
+    private String json(Object o) {
+        return mapper.writeValueAsString(o);
     }
 
     @Test
@@ -59,6 +59,42 @@ class JsonShapeTest {
         PlayerScoreHistory h = new PlayerScoreHistory();
         h.setRounds(List.of(r));
         assertThat(json(h)).contains("\"eventDate\":\"2026-07-11\"").contains("\"eventType\":\"REGULAR\"");
+    }
+
+    /** Jackson 2 wrote java.sql.Date as its toString(); Jackson 3 writes a UTC timestamp, a day early east of UTC. */
+    @Test
+    void season_datesAsText() {
+        Season s = new Season();
+        s.setStart(java.sql.Date.valueOf("2026-01-01"));
+        s.setEnd(java.sql.Date.valueOf("2026-12-31"));
+        assertThat(json(s)).contains("\"start\":\"2026-01-01\"").contains("\"end\":\"2026-12-31\"");
+    }
+
+    /** getfName()/getlName() are not bean getters to Jackson 3; the UI reads and sends fName/lName. */
+    @Test
+    void player_firstAndLastName_bothWays() {
+        com.shiyuan.dao.entity.db.Player p = new com.shiyuan.dao.entity.db.Player();
+        p.setfName("Ann");
+        p.setlName("Lee");
+        assertThat(json(p)).contains("\"fName\":\"Ann\"").contains("\"lName\":\"Lee\"")
+                .doesNotContain("\"fname\"");
+        com.shiyuan.dao.entity.db.Player read =
+                mapper.readValue("{\"fName\":\"Bo\",\"lName\":\"Wu\"}", com.shiyuan.dao.entity.db.Player.class);
+        assertThat(read.getfName()).isEqualTo("Bo");
+        assertThat(read.getlName()).isEqualTo("Wu");
+        com.shiyuan.dao.entity.PlayerGolfScoreEntrys e = new com.shiyuan.dao.entity.PlayerGolfScoreEntrys();
+        e.setfName("Cy");
+        e.setlName("Ma");
+        assertThat(json(e)).contains("\"fName\":\"Cy\"").contains("\"lName\":\"Ma\"");
+    }
+
+    /** A form left blank sends null for a number; Jackson 2 read that as 0, Jackson 3 rejects it by default (HTTP 400). */
+    @Test
+    void player_nullForNumber_readsAsZero() {
+        com.shiyuan.dao.entity.db.Player read = mapper.readValue(
+                "{\"fName\":\"Bo\",\"handicap\":null,\"level\":null}", com.shiyuan.dao.entity.db.Player.class);
+        assertThat(read.getHandicap()).isZero();
+        assertThat(read.getLevel()).isZero();
     }
 
     @Test
