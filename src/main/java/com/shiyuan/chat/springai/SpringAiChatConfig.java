@@ -37,7 +37,13 @@ public class SpringAiChatConfig {
         Map<String, ChatPricing.Price> prices = new HashMap<>();
         props.getPrice().forEach((model, p) ->
                 prices.put(model, new ChatPricing.Price(p.inputPerMtok(), p.outputPerMtok())));
-        return new SpringAiChatAssistant(models, new ChatPricing(prices), props.getModel(),
+        ChatPricing pricing = new ChatPricing(prices);
+        pricing.cost(props.getMemberModel(), 0, 0); // no price configured: fail at startup, not on the first question
+        SpringAiModels memberModels = new SpringAiModels(props.getAnthropicApiKey(), props.getAnthropicBaseUrl(),
+                props.getMemberModel(), props.getMaxTokens());
+        return new SpringAiChatAssistant(
+                new SpringAiChatAssistant.ModelChoice(memberModels, props.getMemberModel()),
+                new SpringAiChatAssistant.ModelChoice(models, props.getModel()), pricing,
                 new QuestionLimits(props.getMaxToolCalls(), QUESTION_DEADLINE),
                 new QuestionLimits(props.getAdminMaxToolCalls(), Duration.ofSeconds(props.getAdminDeadlineSeconds())),
                 mcpUrl, chatClock, rulesTool(rulesStoreFile, voyageKey));

@@ -55,9 +55,12 @@ import reactor.core.publisher.Mono;
  */
 public class SpringAiChatAssistant {
 
-    private final Supplier<ChatModel> models;
+    /** A model to answer with, and the id it is priced by. */
+    public record ModelChoice(Supplier<ChatModel> models, String id) {}
+
+    private final ModelChoice memberModel;
+    private final ModelChoice adminModel;
     private final ChatPricing pricing;
-    private final String modelId;
     private final QuestionLimits memberLimits;
     private final QuestionLimits adminLimits;
     private final String mcpUrl;
@@ -82,9 +85,17 @@ public class SpringAiChatAssistant {
     public SpringAiChatAssistant(Supplier<ChatModel> models, ChatPricing pricing, String modelId,
                                  QuestionLimits memberLimits, QuestionLimits adminLimits, String mcpUrl, Clock clock,
                                  ToolCallback rulesTool) {
-        this.models = models;
+        this(new ModelChoice(models, modelId), new ModelChoice(models, modelId), pricing, memberLimits, adminLimits,
+                mcpUrl, clock, rulesTool);
+    }
+
+    /** With one model for members and another for admins, who can change club data. */
+    public SpringAiChatAssistant(ModelChoice memberModel, ModelChoice adminModel, ChatPricing pricing,
+                                 QuestionLimits memberLimits, QuestionLimits adminLimits, String mcpUrl, Clock clock,
+                                 ToolCallback rulesTool) {
+        this.memberModel = memberModel;
+        this.adminModel = adminModel;
         this.pricing = pricing;
-        this.modelId = modelId;
         this.memberLimits = memberLimits;
         this.adminLimits = adminLimits;
         this.mcpUrl = mcpUrl;
@@ -115,7 +126,8 @@ public class SpringAiChatAssistant {
     public String answer(String question, Optional<PlayerRef> me, List<ChatExchangeDto> history,
                          String accessToken, ChatUsage usage, LocalDate today, ChatRole role,
                          ChatProgress progress) {
-        ChatModel model = models.get(); // before touching MCP: no key, no work
+        ModelChoice choice = role == ChatRole.ADMIN ? adminModel : memberModel;
+        ChatModel model = choice.models().get(); // before touching MCP: no key, no work
         QuestionLimits limits = role == ChatRole.ADMIN ? adminLimits : memberLimits;
         Instant giveUpAt = clock.instant().plus(limits.deadline());
 
@@ -148,7 +160,7 @@ public class SpringAiChatAssistant {
             Prompt prompt = new Prompt(messages(question, me, history, today, role, rulesTool != null), options);
             List<String> done = new ArrayList<>();
             try {
-                return loop(model, prompt, options, tools, session, usage, role, limits, giveUpAt, done, progress);
+                return loop(model, choice.id(), prompt, options, tools, session, usage, role, limits, giveUpAt, done, progress);
             } catch (ModelUnavailableException | McpUnavailableException e) {
                 // As in ChatAssistant: an admin stopped after changing something is told what was
                 // done, never "try again" -- resending would repeat it.
@@ -160,14 +172,14 @@ public class SpringAiChatAssistant {
         }
     }
 
-    private String loop(ChatModel model, Prompt prompt, ToolCallingChatOptions options, ToolCallingManager tools,
+    private String loop(ChatModel model, String modelId, Prompt prompt, ToolCallingChatOptions options, ToolCallingManager tools,
                         McpToolsSession session, ChatUsage usage, ChatRole role, QuestionLimits limits,
                         Instant giveUpAt, List<String> done, ChatProgress progress) {
             int toolCalls = 0;
             while (true) {
                 checkDeadline(giveUpAt, limits);
                 ChatResponse response = call(model, prompt, progress);
-                record(response, usage);
+                record(response, modelId, usage);
 
                 String finish = finishReason(response);
                 if ("refusal".equalsIgnoreCase(finish)) {
@@ -306,7 +318,7 @@ public class SpringAiChatAssistant {
         return new ChatResponse(reply.getResults(), ChatResponseMetadata.builder().usage(used).build());
     }
 
-    private void record(ChatResponse response, ChatUsage usage) {
+    private void record(ChatResponse response, String modelId, ChatUsage usage) {
         Usage u = response.getMetadata() == null ? null : response.getMetadata().getUsage();
         long in = u == null || u.getPromptTokens() == null ? 0 : u.getPromptTokens();
         long out = u == null || u.getCompletionTokens() == null ? 0 : u.getCompletionTokens();

@@ -13,6 +13,8 @@ public class ChatProperties {
     public record Price(BigDecimal inputPerMtok, BigDecimal outputPerMtok) {}
 
     private String model = "claude-sonnet-5-5";
+    /** Spring AI edition: the model for members who are not admins; blank = {@link #model}. */
+    private String memberModel = "";
     private long maxTokens = 2048;
     private int maxToolCalls = 5;
     /** Club admins set up tournaments in one message, which takes many more tool calls. */
@@ -31,6 +33,8 @@ public class ChatProperties {
 
     public String getModel() { return model; }
     public void setModel(String model) { this.model = model; }
+    public String getMemberModel() { return memberModel == null || memberModel.isBlank() ? model : memberModel; }
+    public void setMemberModel(String memberModel) { this.memberModel = memberModel; }
     public long getMaxTokens() { return maxTokens; }
     public void setMaxTokens(long maxTokens) { this.maxTokens = maxTokens; }
     public int getMaxToolCalls() { return maxToolCalls; }

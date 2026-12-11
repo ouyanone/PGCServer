@@ -62,6 +62,30 @@ class SpringAiChatAssistantAdminTest {
                 .map(t -> t.path("name").asText()).toList();
     }
 
+    /** Members get the faster model; anyone who can change club data gets the larger one. Each has its own price. */
+    @Test
+    void modelAndPrice_dependOnRole() {
+        ChatPricing prices = new ChatPricing(Map.of(
+                "claude-sonnet-5-5", new ChatPricing.Price(new BigDecimal("2.00"), new BigDecimal("10.00")),
+                "claude-haiku-5-5", new ChatPricing.Price(new BigDecimal("0.10"), new BigDecimal("0.50"))));
+        QuestionLimits limits = new QuestionLimits(5, Duration.ofSeconds(35));
+        SpringAiChatAssistant a = new SpringAiChatAssistant(model("claude-haiku-5-5"), model("claude-sonnet-5-5"),
+                prices, limits, limits, mcp.url(), Clock.systemUTC(), null);
+        claude.reply(text("Hi.", "end_turn", 1000, 100), text("Hi.", "end_turn", 1000, 100));
+        ChatUsage member = new ChatUsage();
+        a.answer("q", Optional.empty(), List.of(), "tok", member, TODAY, ChatRole.MEMBER);
+        ChatUsage admin = new ChatUsage();
+        a.answer("q", Optional.empty(), List.of(), "tok", admin, TODAY, ChatRole.ADMIN);
+        assertThat(claude.requests.get(0).path("model").asText()).isEqualTo("claude-haiku-5-5");
+        assertThat(claude.requests.get(1).path("model").asText()).isEqualTo("claude-sonnet-5-5");
+        assertThat(member.cost()).isEqualByComparingTo("0.000150");
+        assertThat(admin.cost()).isEqualByComparingTo("0.003000");
+    }
+
+    private SpringAiChatAssistant.ModelChoice model(String id) {
+        return new SpringAiChatAssistant.ModelChoice(new SpringAiModels("test-key", claude.url(), id, 2048), id);
+    }
+
     @Test
     void member_adminToolsNotSentToClaude() {
         claude.reply(text("Hi.", "end_turn", 10, 2));
