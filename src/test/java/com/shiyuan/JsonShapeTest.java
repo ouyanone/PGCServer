@@ -97,6 +97,16 @@ class JsonShapeTest {
         assertThat(read.getLevel()).isZero();
     }
 
+    /** A cleared form field can also send "" for a number; Jackson 2 read it as 0 (primitive) or null (boxed). */
+    @Test
+    void emptyStringForNumber_readsAsZeroOrNull() {
+        com.shiyuan.dao.entity.db.Player read = mapper.readValue(
+                "{\"handicap\":\"\",\"level\":\"\",\"pgcHandicap\":\"\"}", com.shiyuan.dao.entity.db.Player.class);
+        assertThat(read.getHandicap()).isZero();
+        assertThat(read.getLevel()).isZero();
+        assertThat(read.getPgcHandicap()).isNull();
+    }
+
     @Test
     void chatResponse_leavesOutNulls() throws Exception {
         assertThat(json(ChatResponse.answer("x"))).isEqualTo("{\"answer\":\"x\"}");
