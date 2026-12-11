@@ -2530,4 +2530,9 @@ production runs Tomcat 10.1.30 and Boot 4 needs Tomcat 11.
   installed as the rollback. Logs: access log kept 90 days, rotation rule repointed. 10.1's old `/pics` path was
   not carried over (nothing used it).
 - **Deploy skill** now reads the Tomcat folder from the service instead of a hard-coded path.
-- **Still open**: PGCRagLab upgrade and store re-export (plan Task 7); removing Tomcat 10.1 later, on the owner's say.
+- **PGCRagLab** (plan Task 7): also on Boot 4.1.3 and Spring AI 2.0.3 (its PR #1, merged). Same results as before:
+  retrieval 74/95/100%, voyage-4 best (hit@1 95%), answer eval 23/23. The re-exported rule-book file has the same
+  ids, texts, metadata and vectors as the deployed one, so nothing was redeployed. One lab test fails on both the
+  old and new versions (`Stage5UpdateTest.theBotAnswersFromTheNewRules`: the local model's wording).
+- **Still open**: the automated live check was not run on the new version (the owner tested the live site by hand);
+  the two deferred minors above; removing Tomcat 10.1 later, on the owner's say.
