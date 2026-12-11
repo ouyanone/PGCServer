@@ -3,6 +3,7 @@ package com.shiyuan.chat.springai;
 import static com.shiyuan.chat.springai.FakeAnthropicServer.text;
 import static com.shiyuan.chat.springai.FakeAnthropicServer.toolUse;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -23,6 +24,7 @@ import com.shiyuan.chat.ChatPrompt;
 import com.shiyuan.chat.ChatRole;
 import com.shiyuan.chat.ChatUsage;
 import com.shiyuan.chat.FakeMcpServer;
+import com.shiyuan.chat.McpUnauthorizedException;
 import com.shiyuan.chat.QuestionLimits;
 
 /** The Spring AI bot follows the same admin rules as the SDK bot. */
@@ -158,6 +160,43 @@ class SpringAiChatAssistantAdminTest {
                 toolUse("toolu_2", "admin_create_tournament", "{\"name\":\"Y\"}", "", 100, 10));
         assertThat(ask(assistant(5, 15), ChatRole.ADMIN))
                 .startsWith(ChatAssistant.ADMIN_STOPPED).contains("tournamentId 12");
+    }
+
+    /** Claude asks for two changes in one reply, as it does for a list of them. */
+    private static final String TWO_CHANGES = toolUse("toolu_2", "admin_create_tournament", "{\"name\":\"Y\"}",
+            "{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"admin_create_tournament\",\"input\":{\"name\":\"X\"}},",
+            100, 10);
+
+    @Test
+    void secondOfTwoChangesFails_firstIsReported() {
+        mcp.toolsCallFailFrom = 2;
+        claude.reply(TWO_CHANGES);
+        assertThat(ask(assistant(5, 15), ChatRole.ADMIN))
+                .startsWith(ChatAssistant.ADMIN_STOPPED).contains("tournamentId 12");
+    }
+
+    @Test
+    void signInExpiresBetweenChanges_firstIsReported() {
+        mcp.toolsCallFailFrom = 2;
+        mcp.toolsCallFailStatus = 401;
+        claude.reply(TWO_CHANGES);
+        assertThat(ask(assistant(5, 15), ChatRole.ADMIN))
+                .startsWith(ChatAssistant.ADMIN_STOPPED).contains("tournamentId 12").contains("sign in again");
+    }
+
+    @Test
+    void signInExpiredBeforeAnyChange_asksToSignIn() {
+        mcp.toolsCallStatus = 401;
+        claude.reply(toolUse("toolu_1", "get_standings", "{}", "", 100, 10));
+        assertThatThrownBy(() -> ask(assistant(5, 15), ChatRole.ADMIN)).isInstanceOf(McpUnauthorizedException.class);
+    }
+
+    /** No reply to a change: it may or may not have been made. */
+    @Test
+    void changeWithNoReply_notTryAgain() {
+        mcp.toolsCallDropsConnection = true;
+        claude.reply(toolUse("toolu_1", "admin_create_tournament", "{\"name\":\"X\"}", "", 100, 10));
+        assertThat(ask(assistant(5, 15), ChatRole.ADMIN)).isEqualTo(ChatAssistant.ADMIN_STOPPED);
     }
 
     @Test

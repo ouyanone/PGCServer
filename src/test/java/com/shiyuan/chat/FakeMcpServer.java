@@ -36,6 +36,8 @@ public final class FakeMcpServer implements AutoCloseable {
     public volatile String adminCallText = "Created tournament TEST Cup (tournamentId 12), 2026-12-12 to 2026-12-13. {}";
     /** tools/call number n and later (1-based) get HTTP 500, as a failing server would answer. */
     public volatile int toolsCallFailFrom = Integer.MAX_VALUE;
+    /** The status of those failures. */
+    public volatile int toolsCallFailStatus = 500;
     private final java.util.concurrent.atomic.AtomicInteger toolsCalls = new java.util.concurrent.atomic.AtomicInteger();
     volatile boolean answerAsSse = false;
     private final HttpServer http;
@@ -57,7 +59,7 @@ public final class FakeMcpServer implements AutoCloseable {
                 return;
             }
             boolean failNow = method.equals("tools/call") && toolsCalls.incrementAndGet() >= toolsCallFailFrom;
-            int reply = failNow ? 500 : method.equals("tools/call") && toolsCallStatus != 200 ? toolsCallStatus : status;
+            int reply = failNow ? toolsCallFailStatus : method.equals("tools/call") && toolsCallStatus != 200 ? toolsCallStatus : status;
             if (reply != 200) {
                 exchange.sendResponseHeaders(reply, -1);
                 exchange.close();

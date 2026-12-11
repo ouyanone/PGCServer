@@ -140,28 +140,26 @@ public class SpringAiChatController {
             String accessToken = tokens.accessToken(auth, request, response);
             List<ChatExchangeDto> recent = history.recent(sub);
             LocalDate today = LocalDate.now(clock);
-            String answer;
-            if (events == null) {
-                answer = assistant.answer(question, me, recent, accessToken, usage, today, ChatRole.of(member));
-                history.save(sub, question, answer);
-            } else {
+            ChatRole role = ChatRole.of(member);
+            if (events != null) {
                 events.open();
                 events.status("thinking…");
-                answer = assistant.answer(question, me, recent, accessToken, usage, today, ChatRole.of(member),
-                        events);
-                saveIfPossible(sub, question, answer);
             }
+            String answer = events == null
+                    ? assistant.answer(question, me, recent, accessToken, usage, today, role)
+                    : assistant.answer(question, me, recent, accessToken, usage, today, role, events);
+            keep(events, "history", () -> history.save(sub, question, answer));
             outcome = "answered";
             return ResponseEntity.ok(ChatResponse.answer(answer, usage.toolNames()));
         } catch (SignInRequiredException e) {
             outcome = "signin:" + e.getMessage();
-            return signInAgain(sub);
+            return signInAgain(sub, events);
         } catch (McpUnauthorizedException e) {
             outcome = "signin:mcp " + e.getMessage();
-            return signInAgain(sub);
+            return signInAgain(sub, events);
         } catch (ModelUnavailableException | McpUnavailableException e) {
             outcome = "unavailable:" + e.getMessage();
-            return unavailable(sub);
+            return unavailable(sub, events);
         } catch (RuntimeException e) {
             if (events == null || !events.isOpen()) {
                 throw e;
@@ -169,11 +167,11 @@ public class SpringAiChatController {
             // Too late for an error page: the stream must end with something the member can read.
             outcome = "error:" + e.getClass().getSimpleName();
             boolean changed = usage.toolNames().stream().anyMatch(t -> t.startsWith(ChatRole.ADMIN_TOOL_PREFIX));
-            ResponseEntity<ChatResponse> sorry = unavailable(sub);
+            ResponseEntity<ChatResponse> sorry = unavailable(sub, events);
             return changed ? ResponseEntity.ok(ChatResponse.refusal("unavailable", ChatAssistant.ADMIN_STOPPED)) : sorry;
         } finally {
             if (usage.inputTokens() > 0 || usage.outputTokens() > 0) {
-                budget.record(usage.cost(), usage.inputTokens(), usage.outputTokens());
+                keep(events, "spend", () -> budget.record(usage.cost(), usage.inputTokens(), usage.outputTokens()));
             }
             String first = events != null && events.firstTextMillis().isPresent()
                     ? " firstMs=" + events.firstTextMillis().getAsLong() : "";
@@ -183,23 +181,26 @@ public class SpringAiChatController {
         }
     }
 
-    /** The member has already read the answer: failing to save it must not take it away. */
-    private void saveIfPossible(String sub, String question, String answer) {
+    /** Once streaming, a record that cannot be kept must not cost the member the rest of their answer. */
+    private static void keep(ChatEvents events, String what, Runnable record) {
         try {
-            history.save(sub, question, answer);
+            record.run();
         } catch (RuntimeException e) {
-            log.warn("chat history not saved: {}", e.getClass().getSimpleName());
+            if (events == null || !events.isOpen()) {
+                throw e;
+            }
+            log.warn("chat {} not saved: {}", what, e.getClass().getSimpleName());
         }
     }
 
-    private ResponseEntity<ChatResponse> unavailable(String sub) {
-        limits.refund(sub);
+    private ResponseEntity<ChatResponse> unavailable(String sub, ChatEvents events) {
+        keep(events, "refund", () -> limits.refund(sub));
         return ResponseEntity.ok(ChatResponse.refusal("unavailable",
                 "The club assistant can't answer right now. Please try again in a few minutes."));
     }
 
-    private ResponseEntity<ChatResponse> signInAgain(String sub) {
-        limits.refund(sub);
+    private ResponseEntity<ChatResponse> signInAgain(String sub, ChatEvents events) {
+        keep(events, "refund", () -> limits.refund(sub));
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(ChatResponse.refusal("signin", "Please sign in again to use the club assistant."));
     }

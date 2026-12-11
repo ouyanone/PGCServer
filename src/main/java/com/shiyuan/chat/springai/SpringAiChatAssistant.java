@@ -14,7 +14,6 @@ import java.util.function.Supplier;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
-import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.Usage;
@@ -25,7 +24,9 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.DefaultToolCallingManager;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.metadata.ToolMetadata;
 import org.springframework.ai.tool.definition.DefaultToolDefinition;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.model.tool.ToolCallingManager;
@@ -131,11 +132,13 @@ public class SpringAiChatAssistant {
         QuestionLimits limits = role == ChatRole.ADMIN ? adminLimits : memberLimits;
         Instant giveUpAt = clock.instant().plus(limits.deadline());
 
+        Changes changes = new Changes();
         try (McpToolsSession session = McpToolsSession.open(mcpUrl, accessToken)) {
             List<ToolCallback> offered = new ArrayList<>(session.toolCallbacks(() -> checkDeadline(giveUpAt, limits))
                     .stream()
                     // A member's model never hears of the admin_ tools.
                     .filter(cb -> role.mayUse(cb.getToolDefinition().name()))
+                    .map(changes::watch)
                     .toList());
             if (rulesTool != null) {
                 offered.add(new DeadlineChecked(rulesTool, () -> checkDeadline(giveUpAt, limits)));
@@ -158,23 +161,23 @@ public class SpringAiChatAssistant {
                     .build();
 
             Prompt prompt = new Prompt(messages(question, me, history, today, role, rulesTool != null), options);
-            List<String> done = new ArrayList<>();
             try {
-                return loop(model, choice.id(), prompt, options, tools, session, usage, role, limits, giveUpAt, done, progress);
-            } catch (ModelUnavailableException | McpUnavailableException e) {
-                // As in ChatAssistant: an admin stopped after changing something is told what was
-                // done, never "try again" -- resending would repeat it.
-                if (role == ChatRole.ADMIN && !done.isEmpty()) {
-                    return ChatAssistant.stopped(done);
+                return loop(model, choice.id(), prompt, options, tools, session, usage, role, limits, giveUpAt, changes, progress);
+            } catch (ModelUnavailableException | McpUnavailableException | McpUnauthorizedException e) {
+                // An admin stopped after changing something is told what was done, never "try again" --
+                // resending would repeat it.
+                if (!changes.any()) {
+                    throw e;
                 }
-                throw e;
+                return ChatAssistant.stopped(changes.done)
+                        + (e instanceof McpUnauthorizedException ? " You will need to sign in again first." : "");
             }
         }
     }
 
     private String loop(ChatModel model, String modelId, Prompt prompt, ToolCallingChatOptions options, ToolCallingManager tools,
                         McpToolsSession session, ChatUsage usage, ChatRole role, QuestionLimits limits,
-                        Instant giveUpAt, List<String> done, ChatProgress progress) {
+                        Instant giveUpAt, Changes changes, ChatProgress progress) {
             int toolCalls = 0;
             while (true) {
                 checkDeadline(giveUpAt, limits);
@@ -192,7 +195,7 @@ public class SpringAiChatAssistant {
                 int requested = toolCallCount(response);
                 // A reply cut off by max_tokens may carry a half-written tool call: never run it.
                 if ("max_tokens".equalsIgnoreCase(finish) || toolCalls + requested > limits.maxToolCalls()) {
-                    return role == ChatRole.ADMIN ? ChatAssistant.stopped(done) : ChatAssistant.TOO_MANY_LOOKUPS;
+                    return role == ChatRole.ADMIN ? ChatAssistant.stopped(changes.done) : ChatAssistant.TOO_MANY_LOOKUPS;
                 }
 
                 checkDeadline(giveUpAt, limits);
@@ -210,7 +213,6 @@ public class SpringAiChatAssistant {
                 }
                 toolCalls += requested;
                 recordTools(response, options, usage);
-                recordChanges(result, done);
                 prompt = new Prompt(result.conversationHistory(), options);
             }
     }
@@ -228,17 +230,58 @@ public class SpringAiChatAssistant {
         }
     }
 
-    /** Notes the first sentence of each admin_ tool result that made a change. */
-    private static void recordChanges(ToolExecutionResult result, List<String> done) {
-        List<Message> history = result.conversationHistory();
-        if (history.isEmpty() || !(history.get(history.size() - 1) instanceof ToolResponseMessage responses)) {
-            return;
+    /** What an admin's question has changed so far, noted as each admin_ tool returns: a later one may fail. */
+    private static final class Changes {
+        final List<String> done = new ArrayList<>();
+        private boolean uncertain;
+
+        /** True if something was changed, or may have been. */
+        boolean any() {
+            return uncertain || !done.isEmpty();
         }
-        for (ToolResponseMessage.ToolResponse r : responses.getResponses()) {
-            String text = plainText(r.responseData());
-            if (r.name().startsWith(ChatRole.ADMIN_TOOL_PREFIX) && ChatAssistant.isChange(text)) {
+
+        ToolCallback watch(ToolCallback tool) {
+            return tool.getToolDefinition().name().startsWith(ChatRole.ADMIN_TOOL_PREFIX)
+                    ? new Watched(tool, this) : tool;
+        }
+
+        private String note(Supplier<String> call) {
+            String result;
+            try {
+                result = call.get();
+            } catch (ModelUnavailableException e) {
+                throw e; // out of time, before the call was made
+            } catch (RuntimeException e) {
+                uncertain = true; // it may have been made all the same
+                throw e;
+            }
+            String text = plainText(result);
+            if (ChatAssistant.isChange(text)) {
                 done.add(ChatAssistant.firstSentence(text));
             }
+            return result;
+        }
+    }
+
+    private record Watched(ToolCallback tool, Changes changes) implements ToolCallback {
+        @Override
+        public ToolDefinition getToolDefinition() {
+            return tool.getToolDefinition();
+        }
+
+        @Override
+        public ToolMetadata getToolMetadata() {
+            return tool.getToolMetadata();
+        }
+
+        @Override
+        public String call(String input) {
+            return changes.note(() -> tool.call(input));
+        }
+
+        @Override
+        public String call(String input, ToolContext context) {
+            return changes.note(() -> tool.call(input, context));
         }
     }
 

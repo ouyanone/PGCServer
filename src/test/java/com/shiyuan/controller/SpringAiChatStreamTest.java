@@ -2,6 +2,7 @@ package com.shiyuan.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -237,6 +238,30 @@ class SpringAiChatStreamTest {
         assertThat(body).contains("event: done\ndata: {\"answer\":\"You're #7.\"");
         assertThat(endings(body)).isEqualTo(1);
         assertThat(log.getOut()).contains("chat history not saved: IllegalStateException");
+    }
+
+    @Test
+    void databaseDownAfterAnswer_answerStillArrives() throws Exception {
+        assistantDoes((usage, progress) -> {
+            usage.add(1200, 100, new BigDecimal("0.0034"));
+            return "You're #7.";
+        });
+        doThrow(new IllegalStateException("db down")).when(history).save(anyString(), anyString(), anyString());
+        doThrow(new IllegalStateException("db down")).when(budget).record(any(), anyLong(), anyLong());
+        String body = body(ask());
+        assertThat(body).contains("event: done\ndata: {\"answer\":\"You're #7.\"");
+        assertThat(endings(body)).isEqualTo(1);
+    }
+
+    @Test
+    void databaseDownWhenClaudeFails_stillEnds() throws Exception {
+        assistantDoes((usage, progress) -> {
+            throw new ModelUnavailableException("model call failed");
+        });
+        doThrow(new IllegalStateException("db down")).when(limits).refund(anyString());
+        String body = body(ask());
+        assertThat(body).contains("\"refusal\":\"unavailable\"");
+        assertThat(endings(body)).isEqualTo(1);
     }
 
     @Test
