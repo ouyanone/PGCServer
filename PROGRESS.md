@@ -2536,3 +2536,35 @@ production runs Tomcat 10.1.30 and Boot 4 needs Tomcat 11.
   old and new versions (`Stage5UpdateTest.theBotAnswersFromTheNewRules`: the local model's wording).
 - **Still open**: the automated live check was not run on the new version (the owner tested the live site by hand);
   the two deferred minors above; removing Tomcat 10.1 later, on the owner's say.
+
+## STEP81 — Faster club assistant: streaming answers, Haiku for members, prompt caching (2026-12-11/12)
+- **Why**: members waited 5–9 s on "thinking…". Production logs showed nearly all of it is Claude; lookups take
+  about a second. Design and plan: `docs/superpowers/specs|plans/2026-12-11-chat-streaming*`.
+- **What was learned on the way**:
+  - Lower effort did not pay: medium and low saved about 10% of the time and each missed the club rule book once
+    (agent eval 19/20, 18/20). Kept the model's default effort.
+  - Claude Sonnet 5.5 (and Opus 5.5) send an answer that follows a lookup in one burst, whatever the settings;
+    Sonnet 5 and Haiku 5.5 stream it. Sonnet 5 answered English questions in Chinese (15/20).
+  - A rules question that sounded general (a lost ball) was answered from the standard Rules of Golf, which differ
+    from the club's. The prompt now sends every rules question to the rule book first.
+- **Shipped** (PGCServer #16, PGCUI #6):
+  - `POST /webapi/chat/spring/stream`: status lines during lookups, text as it is written, then one `done` or
+    `refusal`. The older chat and `/webapi/chat/spring` are unchanged.
+  - Members' questions on Claude Haiku 5.5 (`pgc.chat.member-model`); admins, who can change club data, stay on
+    Sonnet 5.5.
+  - Prompt caching, with cached tokens priced in the monthly budget.
+  - An admin whose question fails after a change was made is told what was done, never to "try again".
+- **Tests**: 459 (only the known contextLoads fails); UI 27 new specs. Agent eval over the streaming path:
+  Haiku 5.5 20/20 (3.3 s average), Sonnet 5.5 20/20 (3.9 s). Whole-branch review: 3 important findings fixed
+  test-first; 4 minor ones deferred (spend of a stream that fails part-way is not recorded; "try again" when no reply
+  arrives at all; history loading late can hide a live question; an `Error` ends as "dropped").
+- **Deployed 2026-12-11 16:12 UTC** on Tomcat 11.0.30: database backup `pgc-20261212-000710`, previous WAR archived
+  and checksum-verified as `ROOT.war.12112026_1609`. The owner confirmed the text grows on screen through nginx. First
+  live timings: a question with no lookup, first text at 0.6 s and done at 1.4 s; an admin question with three
+  lookups on Sonnet, 11.5 s in one burst.
+- **Tomcat 10.1** stays installed, with its WARs, as a spare (owner's choice).
+- **Still open**: members' live timings (log `firstMs`/`totalMs`); the older chat can still tell an admin to "try
+  again" after a partial change.
+- **Both chats kept, labelled** (2026-12-12, PGCUI #7): the owner keeps the older "J" chat to show the bot built two
+  ways. Each button and panel now says how it is built (by hand on Anthropic's Java SDK, or with Spring AI). A
+  private write-up compares the two designs, for sharing.
