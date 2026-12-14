@@ -1,6 +1,7 @@
 package com.shiyuan.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -27,6 +28,9 @@ import io.micrometer.common.util.StringUtils;
 @RestController
 public class ScoreController extends BaseController {
 
+    /** The Upload Score page reads replies as JSON; a bare word would look like a failed upload. */
+    static final Map<String, String> SUCCESSFUL = Map.of("result", "successful");
+
     @Autowired
     ScoreService scoreService;
 
@@ -51,7 +55,7 @@ public class ScoreController extends BaseController {
                                                    @RequestParam(required = false) Long eventId,
                                                    @AuthenticationPrincipal OidcUser principal) throws Exception {
         scoreService.submitPlayerScore(scores, eventId);
-        return new ResponseEntity<Object>("successful", HttpStatus.OK);
+        return new ResponseEntity<Object>(SUCCESSFUL, HttpStatus.OK);
     }
 
     /**
@@ -66,6 +70,6 @@ public class ScoreController extends BaseController {
     @PostMapping(path = "/webapi/event/create/playerscores", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Object> addEventPlayer(@RequestBody List<PlayerGolfScoreEntrys> scorePlayerEntrys, @AuthenticationPrincipal OidcUser principal) throws Exception {
         scoreService.addEventPlayer(scorePlayerEntrys);
-        return new ResponseEntity<Object>("successful", HttpStatus.OK);
+        return new ResponseEntity<Object>(SUCCESSFUL, HttpStatus.OK);
     }
 }
